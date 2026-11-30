@@ -1,7 +1,9 @@
 package org.stellar.sdk;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -64,40 +66,64 @@ public class TransactionPreconditionsTest {
   }
 
   @Test
-  public void itRoundTripsFromV2ToV1IfOnlyTimeboundsPresent() throws IOException {
-
-    Preconditions.PreconditionsBuilder preconditionsBuilder = Preconditions.builder();
-    preconditionsBuilder.discriminant(PreconditionType.PRECOND_V2);
-    PreconditionsV2.PreconditionsV2Builder v2Builder = PreconditionsV2.builder();
+  public void itPreservesV2IfOnlyTimeboundsPresent() throws IOException {
     org.stellar.sdk.xdr.TimeBounds xdrTimeBounds =
         org.stellar.sdk.xdr.TimeBounds.builder()
             .minTime(new TimePoint(new Uint64(new XdrUnsignedHyperInteger(1L))))
             .maxTime(new TimePoint(new Uint64(new XdrUnsignedHyperInteger(2L))))
             .build();
-    v2Builder.timeBounds(xdrTimeBounds);
-    v2Builder.minSeqLedgerGap(new Uint32(new XdrUnsignedInteger(0)));
-    v2Builder.minSeqAge(new Duration(new Uint64(new XdrUnsignedHyperInteger(0L))));
-    v2Builder.extraSigners(new org.stellar.sdk.xdr.SignerKey[] {});
-    preconditionsBuilder.v2(v2Builder.build());
-    // create V2 Precond with just timebounds
-    Preconditions xdr = preconditionsBuilder.build();
+    PreconditionsV2 v2 =
+        PreconditionsV2.builder()
+            .timeBounds(xdrTimeBounds)
+            .minSeqLedgerGap(new Uint32(new XdrUnsignedInteger(0)))
+            .minSeqAge(new Duration(new Uint64(new XdrUnsignedHyperInteger(0L))))
+            .extraSigners(new org.stellar.sdk.xdr.SignerKey[] {})
+            .build();
+    Preconditions original =
+        Preconditions.builder().discriminant(PreconditionType.PRECOND_V2).v2(v2).build();
 
-    // serialize to binary
-    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-    xdr.encode(new XdrDataOutputStream(baos));
-    xdr =
-        Preconditions.decode(new XdrDataInputStream(new ByteArrayInputStream(baos.toByteArray())));
+    byte[] originalBytes = original.toXdrByteArray();
+    Preconditions decoded = Preconditions.fromXdrByteArray(originalBytes);
 
-    // marshal it to pojo
-    TransactionPreconditions transactionPreconditions = TransactionPreconditions.fromXdr(xdr);
+    TransactionPreconditions transactionPreconditions = TransactionPreconditions.fromXdr(decoded);
     assertEquals(transactionPreconditions.getTimeBounds(), new TimeBounds(1L, 2L));
+    assertTrue(transactionPreconditions.hasV2());
 
-    // marshal the pojo with just timebounds back to xdr, since only timebounds, precond type should
-    // be optimized to V!(PRECOND_TIME)
-    xdr = transactionPreconditions.toXdr();
-    assertEquals(xdr.getDiscriminant(), PreconditionType.PRECOND_TIME);
-    assertEquals(xdr.getTimeBounds(), xdrTimeBounds);
-    assertNull(xdr.getV2());
+    Preconditions reencoded = transactionPreconditions.toXdr();
+    assertEquals(PreconditionType.PRECOND_V2, reencoded.getDiscriminant());
+    assertEquals(v2, reencoded.getV2());
+    assertNull(reencoded.getTimeBounds());
+    assertArrayEquals(originalBytes, reencoded.toXdrByteArray());
+  }
+
+  @Test
+  public void itPreservesV2IfAllFieldsAreDefaultsWithoutTimebounds() throws IOException {
+    PreconditionsV2 v2 =
+        PreconditionsV2.builder()
+            .minSeqLedgerGap(new Uint32(new XdrUnsignedInteger(0)))
+            .minSeqAge(new Duration(new Uint64(new XdrUnsignedHyperInteger(0L))))
+            .extraSigners(new org.stellar.sdk.xdr.SignerKey[] {})
+            .build();
+    Preconditions original =
+        Preconditions.builder().discriminant(PreconditionType.PRECOND_V2).v2(v2).build();
+
+    byte[] originalBytes = original.toXdrByteArray();
+    TransactionPreconditions transactionPreconditions =
+        TransactionPreconditions.fromXdr(Preconditions.fromXdrByteArray(originalBytes));
+
+    assertNull(transactionPreconditions.getTimeBounds());
+    assertTrue(transactionPreconditions.hasV2());
+
+    Preconditions reencoded = transactionPreconditions.toXdr();
+    assertEquals(PreconditionType.PRECOND_V2, reencoded.getDiscriminant());
+    assertEquals(v2, reencoded.getV2());
+    assertArrayEquals(originalBytes, reencoded.toXdrByteArray());
+
+    // Updating timeBounds via toBuilder() keeps PRECOND_V2
+    TransactionPreconditions withTimeBounds =
+        transactionPreconditions.toBuilder().timeBounds(new TimeBounds(1L, 2L)).build();
+    assertTrue(withTimeBounds.hasV2());
+    assertEquals(PreconditionType.PRECOND_V2, withTimeBounds.toXdr().getDiscriminant());
   }
 
   @Test
@@ -273,9 +299,55 @@ public class TransactionPreconditionsTest {
     TransactionPreconditions preconditions1 =
         TransactionPreconditions.fromXdr(preconditions0.toXdr());
     assertEquals(preconditions0, preconditions1);
+    assertEquals(preconditions0.hashCode(), preconditions1.hashCode());
     TransactionPreconditions preconditions2 =
         new TransactionPreconditions(
             timeBounds, null, null, BigInteger.ZERO, 0, new LinkedList<>());
     assertEquals(preconditions0, preconditions2);
+    assertEquals(preconditions0.hashCode(), preconditions2.hashCode());
+
+    // Builder-constructed V2 equals XDR-decoded V2 with the same fields
+    TransactionPreconditions v2Built =
+        TransactionPreconditions.builder().timeBounds(timeBounds).minSeqNumber(3L).build();
+    TransactionPreconditions v2Decoded = TransactionPreconditions.fromXdr(v2Built.toXdr());
+    assertEquals(v2Built, v2Decoded);
+    assertEquals(v2Built.hashCode(), v2Decoded.hashCode());
+
+    // Default-valued PRECOND_V2 is not equal to PRECOND_TIME with the same timeBounds
+    Preconditions defaultV2WithTimeBoundsXdr =
+        Preconditions.builder()
+            .discriminant(PreconditionType.PRECOND_V2)
+            .v2(
+                PreconditionsV2.builder()
+                    .timeBounds(timeBounds.toXdr())
+                    .minSeqAge(new Duration(new Uint64(new XdrUnsignedHyperInteger(0L))))
+                    .minSeqLedgerGap(new Uint32(new XdrUnsignedInteger(0)))
+                    .extraSigners(new org.stellar.sdk.xdr.SignerKey[] {})
+                    .build())
+            .build();
+    TransactionPreconditions defaultV2WithTimeBounds =
+        TransactionPreconditions.fromXdr(defaultV2WithTimeBoundsXdr);
+    assertNotEquals(preconditions0, defaultV2WithTimeBounds);
+    assertEquals(
+        defaultV2WithTimeBounds, TransactionPreconditions.fromXdr(defaultV2WithTimeBounds.toXdr()));
+
+    // Default-valued PRECOND_V2 without timeBounds is not equal to PRECOND_NONE
+    TransactionPreconditions none = TransactionPreconditions.builder().build();
+    assertEquals(none, TransactionPreconditions.fromXdr(none.toXdr()));
+    Preconditions defaultV2NoTimeBoundsXdr =
+        Preconditions.builder()
+            .discriminant(PreconditionType.PRECOND_V2)
+            .v2(
+                PreconditionsV2.builder()
+                    .minSeqAge(new Duration(new Uint64(new XdrUnsignedHyperInteger(0L))))
+                    .minSeqLedgerGap(new Uint32(new XdrUnsignedInteger(0)))
+                    .extraSigners(new org.stellar.sdk.xdr.SignerKey[] {})
+                    .build())
+            .build();
+    TransactionPreconditions defaultV2NoTimeBounds =
+        TransactionPreconditions.fromXdr(defaultV2NoTimeBoundsXdr);
+    assertNotEquals(none, defaultV2NoTimeBounds);
+    assertEquals(
+        defaultV2NoTimeBounds, TransactionPreconditions.fromXdr(defaultV2NoTimeBounds.toXdr()));
   }
 }
