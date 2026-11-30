@@ -4,9 +4,15 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NonNull;
+import lombok.ToString;
 import lombok.Value;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.stellar.sdk.xdr.Duration;
 import org.stellar.sdk.xdr.Int64;
@@ -25,6 +31,7 @@ import org.stellar.sdk.xdr.XdrUnsignedInteger;
  */
 @Value
 @Builder(toBuilder = true)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class TransactionPreconditions {
   public static final long MAX_EXTRA_SIGNERS_COUNT = 2;
   public static final BigInteger TIMEOUT_INFINITE = BigInteger.ZERO;
@@ -83,6 +90,44 @@ public class TransactionPreconditions {
   @Builder.Default @NonNull List<SignerKey> extraSigners = new ArrayList<>();
 
   /**
+   * Whether the preconditions were decoded from {@link PreconditionType#PRECOND_V2}, so that an
+   * all-default {@code PRECOND_V2} re-encodes with its original discriminant instead of downgrading
+   * to {@code PRECOND_TIME} or {@code PRECOND_NONE}. It is carried over by {@link #toBuilder()};
+   * build a new instance with {@link #builder()} to drop it.
+   */
+  @Getter(AccessLevel.NONE)
+  @EqualsAndHashCode.Exclude
+  @ToString.Exclude
+  boolean v2;
+
+  /**
+   * Creates a new {@code TransactionPreconditions} instance.
+   *
+   * @param timeBounds the time bounds
+   * @param ledgerBounds the ledger bounds
+   * @param minSeqNumber the minimum sequence number
+   * @param minSeqAge the minimum sequence age
+   * @param minSeqLedgerGap the minimum sequence ledger gap
+   * @param extraSigners the list of extra signers
+   */
+  public TransactionPreconditions(
+      TimeBounds timeBounds,
+      @Nullable LedgerBounds ledgerBounds,
+      @Nullable Long minSeqNumber,
+      @NotNull BigInteger minSeqAge,
+      long minSeqLedgerGap,
+      @NotNull List<SignerKey> extraSigners) {
+    this(timeBounds, ledgerBounds, minSeqNumber, minSeqAge, minSeqLedgerGap, extraSigners, false);
+  }
+
+  public static class TransactionPreconditionsBuilder {
+    private TransactionPreconditionsBuilder v2(boolean v2) {
+      this.v2 = v2;
+      return this;
+    }
+  }
+
+  /**
    * Validates the preconditions.
    *
    * @throws IllegalStateException if the preconditions are invalid
@@ -100,10 +145,21 @@ public class TransactionPreconditions {
   }
 
   /**
+   * Returns whether these preconditions are encoded as {@link PreconditionType#PRECOND_V2}: either
+   * they were decoded from {@code PRECOND_V2} (also when obtained through {@link #toBuilder()} from
+   * such an instance), or at least one field other than {@code timeBounds} has a non-default value.
+   *
+   * <p>The result is part of {@link #equals(Object)} and {@link #hashCode()}, because preconditions
+   * with the same field values but different discriminants encode to different XDR and so give the
+   * transaction a different hash.
+   *
    * @return <code>true</code> if the preconditions are v2.
    */
+  @EqualsAndHashCode.Include
+  @ToString.Include
   public boolean hasV2() {
-    return (ledgerBounds != null
+    return (v2
+        || ledgerBounds != null
         || (minSeqLedgerGap > 0)
         || (minSeqAge.compareTo(BigInteger.ZERO) > 0)
         || minSeqNumber != null
@@ -120,6 +176,7 @@ public class TransactionPreconditions {
     TransactionPreconditionsBuilder builder = new TransactionPreconditionsBuilder();
 
     if (preconditions.getDiscriminant().equals(PreconditionType.PRECOND_V2)) {
+      builder.v2(true);
       if (preconditions.getV2().getTimeBounds() != null) {
         builder.timeBounds(
             new TimeBounds(
@@ -159,7 +216,7 @@ public class TransactionPreconditions {
         builder.minSeqLedgerGap(
             preconditions.getV2().getMinSeqLedgerGap().getUint32().getNumber().intValue());
       }
-    } else {
+    } else if (preconditions.getDiscriminant().equals(PreconditionType.PRECOND_TIME)) {
       if (preconditions.getTimeBounds() != null) {
         builder.timeBounds(
             new TimeBounds(

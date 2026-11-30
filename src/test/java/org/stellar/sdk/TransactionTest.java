@@ -35,6 +35,7 @@ import org.stellar.sdk.xdr.ContractIDPreimage;
 import org.stellar.sdk.xdr.ContractIDPreimageType;
 import org.stellar.sdk.xdr.CreateContractArgs;
 import org.stellar.sdk.xdr.DecoratedSignature;
+import org.stellar.sdk.xdr.Duration;
 import org.stellar.sdk.xdr.EnvelopeType;
 import org.stellar.sdk.xdr.HostFunction;
 import org.stellar.sdk.xdr.HostFunctionType;
@@ -42,11 +43,18 @@ import org.stellar.sdk.xdr.Int64;
 import org.stellar.sdk.xdr.LedgerEntryType;
 import org.stellar.sdk.xdr.LedgerFootprint;
 import org.stellar.sdk.xdr.LedgerKey;
+import org.stellar.sdk.xdr.PreconditionType;
+import org.stellar.sdk.xdr.Preconditions;
+import org.stellar.sdk.xdr.PreconditionsV2;
 import org.stellar.sdk.xdr.SCVal;
 import org.stellar.sdk.xdr.SorobanResources;
 import org.stellar.sdk.xdr.SorobanTransactionData;
+import org.stellar.sdk.xdr.TransactionEnvelope;
+import org.stellar.sdk.xdr.TransactionSignaturePayload;
 import org.stellar.sdk.xdr.Uint256;
 import org.stellar.sdk.xdr.Uint32;
+import org.stellar.sdk.xdr.Uint64;
+import org.stellar.sdk.xdr.XdrUnsignedHyperInteger;
 import org.stellar.sdk.xdr.XdrUnsignedInteger;
 
 public class TransactionTest {
@@ -1024,5 +1032,84 @@ public class TransactionTest {
 
     tx.signExtraSignersPayload(signer1);
     assertEquals(0, tx.getSignatures().size());
+  }
+
+  @Test
+  public void testDecodeDefaultValuedPrecondV2PreservesHashAndEnvelope() {
+    // Mainnet transaction 68f9605938736ef04b390e10807c82105d62ff750d4a6107c259470ab6276ce3
+    // (ledger 59247200) uses PRECOND_V2 with only timeBounds set and all other V2 fields at
+    // defaults.
+    String envelopeXdr =
+        "AAAAAgAAAAAvXfCKt7y3JmM05cUEmx2N+YSNV1HLvkEPaziIeWJVHgBMS0ADVZxQAAJ+KQAAAAIAAAAB"
+            + "AAAAAAAAAAAAAAAAaOLQmQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAQAAAADFHL84"
+            + "DnXIni7dgvSYo1/aMqqQDLeRh9gwUh3MymFwGAAAAA0AAAAAAAAAA7egsHMAAAAAxRy/OA51yJ4u3YL0"
+            + "mKNf2jKqkAy3kYfYMFIdzMphcBgAAAABU0hYAAAAAADlOMj3OZP8orENyYJ2H+XpUVJEUQMf0EclKEV/"
+            + "Tfo+pAAAAFwCSv6aAAAAAAAAAAAAAAACymFwGAAAAEA3pfR3+Np6BC3M5npshPbc+yU9ALZfhaHmuH94"
+            + "U6PyCTE5Ym1rObdNWYGsfKcHcqntA00mgWqCDExniuArYIYDeWJVHgAAAECf7w1XnQFGG5Bo8PFlGBfj"
+            + "PsJsTNjQGpK3CXoGcmfD9qPKR7Lm98BtuCzmkIsvA3ENHoOjBFSy208U9U0qDMwI";
+
+    Transaction tx = (Transaction) AbstractTransaction.fromEnvelopeXdr(envelopeXdr, Network.PUBLIC);
+    assertTrue(tx.getPreconditions().hasV2());
+    assertEquals(PreconditionType.PRECOND_V2, tx.getPreconditions().toXdr().getDiscriminant());
+    assertEquals("68f9605938736ef04b390e10807c82105d62ff750d4a6107c259470ab6276ce3", tx.hashHex());
+    assertEquals(envelopeXdr, tx.toEnvelopeXdrBase64());
+
+    // Wrapping in a FeeBumpTransaction also preserves PRECOND_V2 and hashes across round-trip
+    FeeBumpTransaction feeBump =
+        FeeBumpTransaction.createWithFee(
+            "GDQNY3PBOJOKYZSRMK2S7LHHGWZIUISD4QORETLMXEWXBI7KFZZMKTL3", tx.getFee() + 1000, tx);
+    String feeBumpXdr = feeBump.toEnvelopeXdrBase64();
+    FeeBumpTransaction decodedFeeBump =
+        (FeeBumpTransaction) AbstractTransaction.fromEnvelopeXdr(feeBumpXdr, Network.PUBLIC);
+    assertEquals(feeBump.hashHex(), decodedFeeBump.hashHex());
+    assertEquals(feeBumpXdr, decodedFeeBump.toEnvelopeXdrBase64());
+    assertEquals(tx.hashHex(), decodedFeeBump.getInnerTransaction().hashHex());
+  }
+
+  @Test
+  public void testDecodeDefaultValuedPrecondV2WithoutTimeBoundsPreservesHashAndEnvelope()
+      throws IOException {
+    KeyPair source =
+        KeyPair.fromSecretSeed("SCCS5ZBI7WVIJ4SW36WGOQQIWJYCL3VOAULSXX3FB57USIO25EDOYQHH");
+    Transaction baseTx =
+        new TransactionBuilder(new Account(source.getAccountId(), 1L), Network.TESTNET)
+            .setBaseFee(Transaction.MIN_BASE_FEE)
+            .setTimeout(TransactionPreconditions.TIMEOUT_INFINITE)
+            .addOperation(BumpSequenceOperation.builder().bumpTo(5L).build())
+            .build();
+
+    TransactionEnvelope envelope = baseTx.toEnvelopeXdr();
+    envelope
+        .getV1()
+        .getTx()
+        .setCond(
+            Preconditions.builder()
+                .discriminant(PreconditionType.PRECOND_V2)
+                .v2(
+                    PreconditionsV2.builder()
+                        .minSeqAge(new Duration(new Uint64(new XdrUnsignedHyperInteger(0L))))
+                        .minSeqLedgerGap(new Uint32(new XdrUnsignedInteger(0)))
+                        .extraSigners(new org.stellar.sdk.xdr.SignerKey[] {})
+                        .build())
+                .build());
+    String envelopeXdr = envelope.toXdrBase64();
+
+    Transaction decoded =
+        (Transaction) AbstractTransaction.fromEnvelopeXdr(envelopeXdr, Network.TESTNET);
+    assertTrue(decoded.getPreconditions().hasV2());
+    assertEquals(PreconditionType.PRECOND_V2, decoded.getPreconditions().toXdr().getDiscriminant());
+    assertEquals(envelopeXdr, decoded.toEnvelopeXdrBase64());
+
+    // Hash must match the raw TransactionSignaturePayload for the unmodified XDR
+    TransactionSignaturePayload.TransactionSignaturePayloadTaggedTransaction taggedTx =
+        new TransactionSignaturePayload.TransactionSignaturePayloadTaggedTransaction();
+    taggedTx.setDiscriminant(EnvelopeType.ENVELOPE_TYPE_TX);
+    taggedTx.setTx(envelope.getV1().getTx());
+    String expectedHash =
+        Util.bytesToHex(
+                Util.hash(
+                    AbstractTransaction.getTransactionSignatureBase(taggedTx, Network.TESTNET)))
+            .toLowerCase();
+    assertEquals(expectedHash, decoded.hashHex());
   }
 }
