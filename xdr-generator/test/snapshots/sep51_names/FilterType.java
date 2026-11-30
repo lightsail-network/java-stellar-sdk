@@ -78,16 +78,16 @@ public enum FilterType implements XdrElement {
   }
   Object toJsonObject() {
     switch (this) {
-    case FILTER_8_BIT: return "f8_bit";
-    case FILTER_16_BIT: return "f16_bit";
+    case FILTER_8_BIT: return "8_bit";
+    case FILTER_16_BIT: return "16_bit";
     default: throw new IllegalArgumentException("Unknown enum value: " + this.value);
     }
   }
   static FilterType fromJsonObject(Object json) {
     String value = (String) json;
     switch (value) {
-    case "f8_bit": return FILTER_8_BIT;
-    case "f16_bit": return FILTER_16_BIT;
+    case "8_bit": return FILTER_8_BIT;
+    case "16_bit": return FILTER_16_BIT;
     default: throw new IllegalArgumentException("Unknown JSON value: " + value);
     }
   }

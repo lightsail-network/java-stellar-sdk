@@ -1228,15 +1228,6 @@ class Generator < Xdrgen::Generators::Base
   # `wasm_insn_exec`, `IPv4` -> `i_pv4`.
   def enum_json_name(member_name, prefix_len)
     stripped = member_name[prefix_len..]
-    # A member that starts with a digit once the prefix is stripped keeps the first
-    # letter of the prefix: BINARY_FUSE_FILTER_8_BIT is `b8_bit`, not `8_bit`. SEP-51
-    # doesn't say this. rs-stellar-xdr makes each member a Rust enum variant and takes
-    # the JSON name from the variant, and a Rust identifier can't start with a digit,
-    # so it keeps the letter (`B8Bit` -> `b8_bit`). The letter means nothing; it is
-    # kept so that JSON written here reads in rs-stellar-xdr, js-stellar-sdk and
-    # py-stellar-xdr, and theirs reads here. BinaryFuseFilterType is the only such
-    # enum in the Stellar XDR today.
-    stripped = member_name[0] + stripped if prefix_len > 0 && stripped.match?(/\A[0-9]/)
     camel = sep51_words(stripped).map { |w| w[0].upcase + w[1..].downcase }.join
     camel.each_char.with_index.map { |c, i| (i > 0 && c.match?(/[A-Z]/) ? "_" : "") + c.downcase }.join
   end

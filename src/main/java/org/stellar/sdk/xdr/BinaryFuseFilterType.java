@@ -84,11 +84,11 @@ public enum BinaryFuseFilterType implements XdrElement {
   Object toJsonObject() {
     switch (this) {
       case BINARY_FUSE_FILTER_8_BIT:
-        return "b8_bit";
+        return "8_bit";
       case BINARY_FUSE_FILTER_16_BIT:
-        return "b16_bit";
+        return "16_bit";
       case BINARY_FUSE_FILTER_32_BIT:
-        return "b32_bit";
+        return "32_bit";
       default:
         throw new IllegalArgumentException("Unknown enum value: " + this.value);
     }
@@ -97,11 +97,11 @@ public enum BinaryFuseFilterType implements XdrElement {
   static BinaryFuseFilterType fromJsonObject(Object json) {
     String value = (String) json;
     switch (value) {
-      case "b8_bit":
+      case "8_bit":
         return BINARY_FUSE_FILTER_8_BIT;
-      case "b16_bit":
+      case "16_bit":
         return BINARY_FUSE_FILTER_16_BIT;
-      case "b32_bit":
+      case "32_bit":
         return BINARY_FUSE_FILTER_32_BIT;
       default:
         throw new IllegalArgumentException("Unknown JSON value: " + value);

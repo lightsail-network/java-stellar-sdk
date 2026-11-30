@@ -34,8 +34,8 @@ import org.junit.Test;
  *
  * <p>Both files are copied verbatim from <a
  * href="https://github.com/lightsail-network/py-stellar-xdr/tree/main/tests/vectors">py-stellar-xdr</a>
- * at commit 88e0506e55e976fb379849ba6d24f59330576045, which made them with rs-stellar-xdr at commit
- * 3c2aa43d2ab54d429ae44aa5143d805bf5dba7e2 from the same stellar-xdr commit as this SDK's {@code
+ * at commit cf7b26b4cbbc5ff47015161c166f078b5634e67a, which made them with rs-stellar-xdr at commit
+ * ce849b0b080a0b46160f2a776ee4f2e6ff983ba4 from the same stellar-xdr commit as this SDK's {@code
  * .x} files (see {@code XDR_COMMIT} in the Makefile). After updating the {@code .x} files, copy
  * them again from a py-stellar-xdr built from the same commit.
  */
