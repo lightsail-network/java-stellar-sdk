@@ -14,6 +14,7 @@
 - fix: `Asset.compareTo` orders same-code assets by the issuers' raw Ed25519 key bytes instead of their strkey text, matching the order the network requires.
 - fix: `FeeBumpTransaction.createWithBaseFee` and `createWithFee` wrap a V0 inner transaction as its exact V1 equivalent, with the same fee, hash and signatures. A V0 transaction with more than one operation no longer gets a different fee that invalidates its signatures, one without time bounds no longer throws `IllegalStateException`, and `createWithFee` no longer builds a fee bump whose `hash()`, `sign(KeyPair)` and `toEnvelopeXdrBase64()` throw `NullPointerException`.
 - fix: `Sep45Challenge.readChallengeAuthorizationEntries`, and so `verifyChallengeAuthorizationEntries`, throw `InvalidSep45ChallengeException` instead of `IllegalArgumentException` or `NullPointerException` for malformed input: an unknown XDR enum value, a string that isn't base64, a map argument without its map, and an argument that should be a string but isn't. ([#834](https://github.com/lightsail-network/java-stellar-sdk/issues/834))
+- fix: `TransactionPreconditions.fromXdr` preserves `PRECOND_V2` even when all V2 fields are at their defaults, so decoding a transaction with default-valued `PRECOND_V2` keeps its original XDR bytes and hash instead of re-encoding as `PRECOND_TIME` or `PRECOND_NONE`. Such preconditions are no longer `equals` to ones built with the same field values, since they encode differently. ([#844](https://github.com/lightsail-network/java-stellar-sdk/issues/844))
 
 ## 6.0.0
 
