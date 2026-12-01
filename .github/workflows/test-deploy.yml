@@ -98,7 +98,7 @@ jobs:
         emulator:
           [
             { api-level: 23, target: default },
-            { api-level: 34, target: aosp_atd },
+            { api-level: 36, target: aosp_atd },
           ]
     steps:
       - name: checkout
