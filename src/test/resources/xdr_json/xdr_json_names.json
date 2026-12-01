@@ -138,9 +138,9 @@
     "success"
   ],
   "BinaryFuseFilterType": [
-    "b16_bit",
-    "b32_bit",
-    "b8_bit"
+    "16_bit",
+    "32_bit",
+    "8_bit"
   ],
   "BucketEntry": [
     "deadentry",

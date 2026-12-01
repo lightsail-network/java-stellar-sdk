@@ -23,8 +23,7 @@ enum AddrType
     IPv6 = 1
 };
 
-// A member that starts with a digit once the prefix is stripped keeps its first letter,
-// as rs-stellar-xdr does (a Rust identifier can't start with a digit): `f8_bit`.
+// A member may start with a digit once the prefix is stripped: `8_bit`.
 enum FilterType
 {
     FILTER_8_BIT = 0,

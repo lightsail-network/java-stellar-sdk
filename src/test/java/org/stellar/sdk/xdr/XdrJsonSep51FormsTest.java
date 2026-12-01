@@ -99,17 +99,16 @@ public class XdrJsonSep51FormsTest {
     assertJsonEquals(json, PeerAddress.fromXdrBase64(address.toXdrBase64()).toJson());
   }
 
-  // Not in the SEP-51 text: rs-stellar-xdr keeps the letter because a Rust identifier can't
-  // start with a digit, and the other implementations follow it. See enum_json_name in
-  // xdr-generator/generator/generator.rb.
+  // SEP-51 only strips the prefix the members share. rs-stellar-xdr 30.0.0 put the first letter
+  // of the prefix before a digit (`b8_bit`), which it no longer writes.
   @Test
-  public void namesStartingWithADigitKeepAPrefixLetter() {
-    assertEquals("\"b8_bit\"", BinaryFuseFilterType.BINARY_FUSE_FILTER_8_BIT.toJson());
-    assertEquals("\"b16_bit\"", BinaryFuseFilterType.BINARY_FUSE_FILTER_16_BIT.toJson());
-    assertEquals("\"b32_bit\"", BinaryFuseFilterType.BINARY_FUSE_FILTER_32_BIT.toJson());
+  public void namesMayStartWithADigit() {
+    assertEquals("\"8_bit\"", BinaryFuseFilterType.BINARY_FUSE_FILTER_8_BIT.toJson());
+    assertEquals("\"16_bit\"", BinaryFuseFilterType.BINARY_FUSE_FILTER_16_BIT.toJson());
+    assertEquals("\"32_bit\"", BinaryFuseFilterType.BINARY_FUSE_FILTER_32_BIT.toJson());
     assertEquals(
-        BinaryFuseFilterType.BINARY_FUSE_FILTER_8_BIT, BinaryFuseFilterType.fromJson("\"b8_bit\""));
-    assertThrows(IllegalArgumentException.class, () -> BinaryFuseFilterType.fromJson("\"8_bit\""));
+        BinaryFuseFilterType.BINARY_FUSE_FILTER_8_BIT, BinaryFuseFilterType.fromJson("\"8_bit\""));
+    assertThrows(IllegalArgumentException.class, () -> BinaryFuseFilterType.fromJson("\"b8_bit\""));
   }
 
   @Test
