@@ -548,11 +548,6 @@ public class Sep10Challenge {
           String.format("Transaction not signed by server: %s.", serverAccountId));
     }
 
-    // Confirm we matched signatures to the client signers.
-    if (signersFound.isEmpty()) {
-      throw new InvalidSep10ChallengeException("Transaction not signed by any client signer.");
-    }
-
     int expectedSignaturesLength = transaction.getSignatures().size() - 1;
 
     if (clientDomainSigner.isPresent()) {
@@ -567,6 +562,13 @@ public class Sep10Challenge {
                 clientDomainSigner.get()));
       }
       expectedSignaturesLength--;
+    }
+
+    // Confirm we matched signatures to the client signers. This must come after the
+    // client_domain signer is removed: that key belongs to the client application, not to the
+    // client account, so its signature alone does not authenticate the account.
+    if (signersFound.isEmpty()) {
+      throw new InvalidSep10ChallengeException("Transaction not signed by any client signer.");
     }
 
     // Confirm all signatures were consumed by a signer.
@@ -591,7 +593,7 @@ public class Sep10Challenge {
    * @param webAuthDomain The home domain that is expected to be included as the value of the Manage
    *     Data operation with the 'web_auth_domain' key, if present.
    * @param threshold The threshold on the client account.
-   * @param signers The signers of client account.
+   * @param signers The signers of client account. Signers with zero weight are ignored.
    * @return a set of signers that were found is returned, excluding the server account ID.
    * @throws InvalidSep10ChallengeException If the SEP-0010 validation fails, the exception will be
    *     thrown.
@@ -610,9 +612,13 @@ public class Sep10Challenge {
           "No verifiable signers provided, at least one G... address must be provided.");
     }
 
+    // A signer with zero weight has no authority over the account (e.g. a master key disabled by
+    // setting its weight to 0, which Horizon still lists), so its signature must not count.
     Map<String, Integer> weightsForSigner = new HashMap<String, Integer>();
     for (Signer signer : signers) {
-      weightsForSigner.put(signer.getKey(), signer.getWeight());
+      if (signer.getWeight() > 0) {
+        weightsForSigner.put(signer.getKey(), signer.getWeight());
+      }
     }
 
     Set<String> signersFound =
@@ -654,7 +660,7 @@ public class Sep10Challenge {
    * @param webAuthDomain The home domain that is expected to be included as the value of the Manage
    *     Data operation with the 'web_auth_domain' key, if present.
    * @param threshold The threshold on the client account.
-   * @param signers The signers of client account.
+   * @param signers The signers of client account. Signers with zero weight are ignored.
    * @return a set of signers that were found is returned, excluding the server account ID.
    * @throws InvalidSep10ChallengeException If the SEP-0010 validation fails, the exception will be
    *     thrown.
