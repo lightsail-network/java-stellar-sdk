@@ -110,7 +110,7 @@ public class TransactionPreconditions {
    * @param minSeqLedgerGap the minimum sequence ledger gap
    * @param extraSigners the list of extra signers
    */
-  public TransactionPreconditions(
+  TransactionPreconditions(
       TimeBounds timeBounds,
       @Nullable LedgerBounds ledgerBounds,
       @Nullable Long minSeqNumber,
