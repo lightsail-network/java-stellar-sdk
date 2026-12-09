@@ -56,7 +56,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Since we are adding local jar(libs/stellar-sdk.jar) as dependency,
     // gradle cannot automatically download the required third-party dependencies.
-    implementation(files("libs/stellar-sdk-6.0.0.jar"))
+    implementation(files("libs/stellar-sdk-6.1.0.jar"))
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("com.squareup.okhttp3:okhttp-sse:4.12.1")
     implementation("com.moandjiezana.toml:toml4j:0.7.2")
