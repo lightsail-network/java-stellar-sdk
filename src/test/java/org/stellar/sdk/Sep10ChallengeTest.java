@@ -1867,6 +1867,175 @@ public class Sep10ChallengeTest {
     }
   }
 
+  private static Transaction newSignedChallenge(
+      KeyPair server, KeyPair client, KeyPair clientDomainSigner, KeyPair... signers) {
+    long now = System.currentTimeMillis() / 1000L;
+    Transaction transaction =
+        Sep10Challenge.newChallenge(
+            server,
+            Network.TESTNET,
+            client.getAccountId(),
+            "example.com",
+            "auth.example.com",
+            new TimeBounds(now, now + 300),
+            clientDomainSigner == null ? "" : "client.domain.com",
+            clientDomainSigner == null ? "" : clientDomainSigner.getAccountId());
+    for (KeyPair signer : signers) {
+      transaction.sign(signer);
+    }
+    return transaction;
+  }
+
+  @Test
+  public void testVerifyChallengeSignersRejectsOnlyClientDomainSignature() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+    KeyPair clientDomainSigner = KeyPair.random();
+
+    // Signed by the server and the client_domain key only. The client_domain key never counts as
+    // a client signer, even when it is passed in the signers set.
+    Transaction transaction =
+        newSignedChallenge(server, client, clientDomainSigner, clientDomainSigner);
+    Transaction signedByClient =
+        newSignedChallenge(server, client, clientDomainSigner, clientDomainSigner, client);
+
+    for (Set<String> signers :
+        Arrays.asList(
+            Collections.singleton(client.getAccountId()),
+            new HashSet<>(
+                Arrays.asList(client.getAccountId(), clientDomainSigner.getAccountId())))) {
+      Set<String> signersFound =
+          Sep10Challenge.verifyChallengeTransactionSigners(
+              signedByClient.toEnvelopeXdrBase64(),
+              server.getAccountId(),
+              Network.TESTNET,
+              "example.com",
+              "auth.example.com",
+              signers);
+      assertEquals(Collections.singleton(client.getAccountId()), signersFound);
+
+      try {
+        Sep10Challenge.verifyChallengeTransactionSigners(
+            transaction.toEnvelopeXdrBase64(),
+            server.getAccountId(),
+            Network.TESTNET,
+            "example.com",
+            "auth.example.com",
+            signers);
+        fail();
+      } catch (InvalidSep10ChallengeException e) {
+        assertEquals("Transaction not signed by any client signer.", e.getMessage());
+      }
+    }
+  }
+
+  @Test
+  public void testVerifyChallengeThresholdRejectsOnlyClientDomainSignatureWithZeroThreshold() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+    KeyPair clientDomainSigner = KeyPair.random();
+
+    Transaction transaction =
+        newSignedChallenge(server, client, clientDomainSigner, clientDomainSigner);
+
+    Set<Sep10Challenge.Signer> signers =
+        Collections.singleton(new Sep10Challenge.Signer(client.getAccountId(), 1));
+    try {
+      Sep10Challenge.verifyChallengeTransactionThreshold(
+          transaction.toEnvelopeXdrBase64(),
+          server.getAccountId(),
+          Network.TESTNET,
+          "example.com",
+          "auth.example.com",
+          0,
+          signers);
+      fail();
+    } catch (InvalidSep10ChallengeException e) {
+      assertEquals("Transaction not signed by any client signer.", e.getMessage());
+    }
+  }
+
+  @Test
+  public void testVerifyChallengeThresholdIgnoresZeroWeightSigner() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+    KeyPair newSigner = KeyPair.random();
+
+    // The master key was disabled by setting its weight to 0; Horizon still lists it.
+    Set<Sep10Challenge.Signer> signers =
+        new HashSet<>(
+            Arrays.asList(
+                new Sep10Challenge.Signer(client.getAccountId(), 0),
+                new Sep10Challenge.Signer(newSigner.getAccountId(), 1)));
+
+    Transaction signedByDisabledKey = newSignedChallenge(server, client, null, client);
+    try {
+      Sep10Challenge.verifyChallengeTransactionThreshold(
+          signedByDisabledKey.toEnvelopeXdrBase64(),
+          server.getAccountId(),
+          Network.TESTNET,
+          "example.com",
+          "auth.example.com",
+          0,
+          signers);
+      fail();
+    } catch (InvalidSep10ChallengeException e) {
+      assertEquals("Transaction not signed by any client signer.", e.getMessage());
+    }
+
+    Transaction signedByBoth = newSignedChallenge(server, client, null, newSigner, client);
+    try {
+      Sep10Challenge.verifyChallengeTransactionThreshold(
+          signedByBoth.toEnvelopeXdrBase64(),
+          server.getAccountId(),
+          Network.TESTNET,
+          "example.com",
+          "auth.example.com",
+          0,
+          signers);
+      fail();
+    } catch (InvalidSep10ChallengeException e) {
+      assertEquals("Transaction has unrecognized signatures.", e.getMessage());
+    }
+
+    Transaction signedByNewSigner = newSignedChallenge(server, client, null, newSigner);
+    Set<String> signersFound =
+        Sep10Challenge.verifyChallengeTransactionThreshold(
+            signedByNewSigner.toEnvelopeXdrBase64(),
+            server.getAccountId(),
+            Network.TESTNET,
+            "example.com",
+            "auth.example.com",
+            1,
+            signers);
+    assertEquals(Collections.singleton(newSigner.getAccountId()), signersFound);
+  }
+
+  @Test
+  public void testVerifyChallengeThresholdAllSignersZeroWeight() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+
+    Transaction transaction = newSignedChallenge(server, client, null, client);
+    Set<Sep10Challenge.Signer> signers =
+        Collections.singleton(new Sep10Challenge.Signer(client.getAccountId(), 0));
+    try {
+      Sep10Challenge.verifyChallengeTransactionThreshold(
+          transaction.toEnvelopeXdrBase64(),
+          server.getAccountId(),
+          Network.TESTNET,
+          "example.com",
+          "auth.example.com",
+          0,
+          signers);
+      fail();
+    } catch (InvalidSep10ChallengeException e) {
+      assertEquals(
+          "No verifiable signers provided, at least one G... address must be provided.",
+          e.getMessage());
+    }
+  }
+
   @Test
   public void testVerifyChallengeTransactionThresholdInvalidNotSignedByServer() {
     Network network = Network.TESTNET;

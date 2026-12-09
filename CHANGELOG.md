@@ -3,6 +3,8 @@
 ## Pending
 
 ### Update
+- fix: `Sep10Challenge.verifyChallengeTransactionSigners`, and so `verifyChallengeTransactionThreshold`, reject a challenge signed only by the server and the `client_domain` key. It used to pass and return an empty set, so anyone who could set `client_domain` to a domain they control could authenticate as an account that doesn't exist, or as one whose threshold is 0, without any of its keys.
+- fix: `Sep10Challenge.verifyChallengeTransactionThreshold` ignores signers with zero weight. A key disabled by setting its weight to 0, such as an old master key after a key rotation, which Horizon still lists, no longer authenticates an account whose threshold is 0. A challenge that also carries a signature from such a key is rejected as having unrecognized signatures, since SEP-10 requires every client signature to be from a signer of the account.
 - feat: `GetLedgerEntriesResponse.LedgerEntryResult` has `extXdr`, the entry's `LedgerEntryExt`, which names its sponsor, and `parseExtXdr()` to read it.
 - feat: `GetHealthResponse` has `latestLedgerCloseTime` and `oldestLedgerCloseTime`.
 - fix: `fromXdrBase64` and `fromXdrByteArray` on the XDR classes throw `IOException` when bytes are left after the value, instead of ignoring them, so `AbstractTransaction.fromEnvelopeXdr` rejects an envelope with extra bytes, as the network does. ([#833](https://github.com/lightsail-network/java-stellar-sdk/issues/833))
