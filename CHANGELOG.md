@@ -2,6 +2,10 @@
 
 ## Pending
 
+### Update
+- fix: operations throw `IllegalArgumentException` when they are created with an amount whose absolute value is greater than 2^256 - 1.
+- fix: `PathPaymentStrictReceiveOperation` and the constructors of `LiquidityPoolDepositOperation` and `LiquidityPoolWithdrawOperation` handle amounts like the other operations. An amount with more than 7 decimal places is rejected when the operation is created, and the amounts get a scale of 7, so the operation equals the one decoded from its XDR.
+
 ## 6.1.0
 
 **This release fixes two security issues in SEP-10 challenge verification. Servers that authenticate clients with `Sep10Challenge` should upgrade.**

@@ -118,12 +118,12 @@ public class PathPaymentStrictReceiveOperation extends Operation {
           B extends PathPaymentStrictReceiveOperationBuilder<C, B>>
       extends OperationBuilder<C, B> {
     public B sendMax(@NonNull BigDecimal sendMax) {
-      this.sendMax = sendMax;
+      this.sendMax = Operation.formatAmountScale(sendMax);
       return self();
     }
 
     public B destAmount(@NonNull BigDecimal destAmount) {
-      this.destAmount = destAmount;
+      this.destAmount = Operation.formatAmountScale(destAmount);
       return self();
     }
   }
