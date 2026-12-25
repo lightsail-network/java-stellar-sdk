@@ -224,6 +224,33 @@ public class SignerKeyTest {
   }
 
   @Test
+  public void testRejectsKeyOfWrongLength() {
+    for (int length : new int[] {0, 31, 33}) {
+      byte[] key = new byte[length];
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519));
+      assertThrows(IllegalArgumentException.class, () -> SignerKey.fromEd25519PublicKey(key));
+      assertThrows(IllegalArgumentException.class, () -> SignerKey.fromPreAuthTx(key));
+      assertThrows(IllegalArgumentException.class, () -> SignerKey.fromSha256Hash(key));
+      assertThrows(IllegalArgumentException.class, () -> SignerKey.fromEd25519SignedPayload(key));
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> new SignerKey.Ed25519SignedPayload(key, new byte[] {1}));
+    }
+  }
+
+  @Test
+  public void testSignedPayloadKeyChangedAfterConstruction() {
+    byte[] key = new byte[40];
+    key[35] = 1; // the payload length
+    SignerKey signerKey = new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
+    key[39] = 1; // the padding, which must be zero
+    assertThrows(IllegalArgumentException.class, signerKey::toEd25519SignedPayload);
+    assertThrows(IllegalArgumentException.class, signerKey::toXdr);
+  }
+
+  @Test
   public void testFromEncodedSignerKeyInvalid() {
     try {
       SignerKey.fromEncodedSignerKey("INVALID_KEY");
@@ -284,37 +311,31 @@ public class SignerKeyTest {
   }
 
   @Test
-  public void testToEd25519SignedPayloadKeyTooShort() {
+  public void testSignedPayloadKeyTooShort() {
     // Key length < 40 bytes
     byte[] shortKey = new byte[39];
-    SignerKey signerKey =
-        new SignerKey(shortKey, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(shortKey, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for key too short");
     } catch (IllegalArgumentException e) {
-      assertTrue(e.getMessage().contains("must be between 40 and 100 bytes"));
+      assertTrue(e.getMessage().contains("between 40 and 100 bytes"));
     }
   }
 
   @Test
-  public void testToEd25519SignedPayloadKeyTooLong() {
+  public void testSignedPayloadKeyTooLong() {
     // Key length > 100 bytes
     byte[] longKey = new byte[101];
-    SignerKey signerKey =
-        new SignerKey(longKey, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(longKey, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for key too long");
     } catch (IllegalArgumentException e) {
-      assertTrue(e.getMessage().contains("must be between 40 and 100 bytes"));
+      assertTrue(e.getMessage().contains("between 40 and 100 bytes"));
     }
   }
 
   @Test
-  public void testToEd25519SignedPayloadNegativePayloadLength() {
+  public void testSignedPayloadNegativePayloadLength() {
     // 32 bytes public key + 4 bytes negative length + 4 bytes padding = 40 bytes
     byte[] key = new byte[40];
     // Set payload length to -1 (0xFFFFFFFF in big-endian)
@@ -323,10 +344,8 @@ public class SignerKeyTest {
     key[34] = (byte) 0xFF;
     key[35] = (byte) 0xFF;
 
-    SignerKey signerKey = new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for negative payload length");
     } catch (IllegalArgumentException e) {
       assertTrue(e.getMessage().contains("must be between 1 and 64"));
@@ -334,15 +353,13 @@ public class SignerKeyTest {
   }
 
   @Test
-  public void testToEd25519SignedPayloadZeroPayloadLength() {
+  public void testSignedPayloadZeroPayloadLength() {
     // 32 bytes public key + 4 bytes zero length + 4 bytes padding = 40 bytes
     byte[] key = new byte[40];
     // payload length is already 0 (default)
 
-    SignerKey signerKey = new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for zero payload length");
     } catch (IllegalArgumentException e) {
       assertTrue(e.getMessage().contains("must be between 1 and 64"));
@@ -350,7 +367,7 @@ public class SignerKeyTest {
   }
 
   @Test
-  public void testToEd25519SignedPayloadPayloadLengthTooLarge() {
+  public void testSignedPayloadPayloadLengthTooLarge() {
     // 32 bytes public key + 4 bytes length (65) + padding = need more space
     byte[] key = new byte[100];
     // Set payload length to 65 (0x00000041 in big-endian)
@@ -359,10 +376,8 @@ public class SignerKeyTest {
     key[34] = 0;
     key[35] = 65;
 
-    SignerKey signerKey = new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for payload length > 64");
     } catch (IllegalArgumentException e) {
       assertTrue(e.getMessage().contains("must be between 1 and 64"));
@@ -370,17 +385,15 @@ public class SignerKeyTest {
   }
 
   @Test
-  public void testToEd25519SignedPayloadLengthMismatch() {
+  public void testSignedPayloadLengthMismatch() {
     // 32 bytes public key + 4 bytes length (1) + 1 byte payload + 3 bytes padding = 40 bytes
     // But we provide 44 bytes total
     byte[] key = new byte[44];
     // Set payload length to 1
     key[35] = 1;
 
-    SignerKey signerKey = new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for length mismatch");
     } catch (IllegalArgumentException e) {
       assertTrue(e.getMessage().contains("expected 40 bytes"));
@@ -388,7 +401,7 @@ public class SignerKeyTest {
   }
 
   @Test
-  public void testToEd25519SignedPayloadNonZeroPadding() {
+  public void testSignedPayloadNonZeroPadding() {
     // 32 bytes public key + 4 bytes length (1) + 1 byte payload + 3 bytes padding = 40 bytes
     byte[] key = new byte[40];
     // Set payload length to 1
@@ -398,10 +411,8 @@ public class SignerKeyTest {
     // Set non-zero padding (should be zeros)
     key[37] = 0x01; // This should be 0
 
-    SignerKey signerKey = new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
-
     try {
-      signerKey.toEd25519SignedPayload();
+      new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
       fail("Expected IllegalArgumentException for non-zero padding");
     } catch (IllegalArgumentException e) {
       assertTrue(e.getMessage().contains("padding bytes must be zero"));

@@ -221,7 +221,7 @@ public class SorobanServer implements Closeable {
   public Optional<GetLedgerEntriesResponse.LedgerEntryResult> getContractData(
       String contractId, SCVal key, Durability durability) {
     if (!StrKey.isValidContract(contractId)) {
-      throw new IllegalArgumentException("Invalid contract ID: " + contractId);
+      throw new IllegalArgumentException("Invalid contract ID, expected a C... address");
     }
     if (containsMuxedAddress(key)) {
       // The host rejects muxed addresses anywhere in a storage key, so no such entry can exist.
@@ -739,7 +739,7 @@ public class SorobanServer implements Closeable {
    */
   public GetSACBalanceResponse getSACBalance(String contractId, Asset asset, Network network) {
     if (!StrKey.isValidContract(contractId)) {
-      throw new IllegalArgumentException("Invalid contract ID: " + contractId);
+      throw new IllegalArgumentException("Invalid contract ID, expected a C... address");
     }
 
     LedgerKey ledgerKey =
@@ -910,7 +910,7 @@ public class SorobanServer implements Closeable {
    */
   public byte[] getContractWasm(String contractId) {
     if (!StrKey.isValidContract(contractId)) {
-      throw new IllegalArgumentException("Invalid contract ID: " + contractId);
+      throw new IllegalArgumentException("Invalid contract ID, expected a C... address");
     }
 
     Address address = new Address(contractId);

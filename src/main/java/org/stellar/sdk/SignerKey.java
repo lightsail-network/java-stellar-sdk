@@ -71,21 +71,37 @@ public class SignerKey {
   SignerKeyType type;
 
   /**
+   * Creates a SignerKey from its raw key bytes.
+   *
+   * @param key The raw key bytes, in the format the type requires (see {@link #getKey()})
+   * @param type The type of the signer key
+   * @throws IllegalArgumentException if the key bytes don't have the format the type requires
+   */
+  public SignerKey(byte[] key, SignerKeyType type) {
+    StrKey.checkData(getVersionByte(type), key);
+    this.key = key;
+    this.type = type;
+  }
+
+  /**
    * Gets the encoded string representation of this signer key.
    *
    * @return The StrKey-encoded representation of this signer key
-   * @throws IllegalArgumentException if the signer key type is unknown
    */
   public String getEncodedSignerKey() {
+    return String.valueOf(StrKey.encodeCheck(getVersionByte(type), key));
+  }
+
+  private static StrKey.VersionByte getVersionByte(SignerKeyType type) {
     switch (type) {
       case SIGNER_KEY_TYPE_ED25519:
-        return StrKey.encodeEd25519PublicKey(key);
+        return StrKey.VersionByte.ACCOUNT_ID;
       case SIGNER_KEY_TYPE_PRE_AUTH_TX:
-        return StrKey.encodePreAuthTx(key);
+        return StrKey.VersionByte.PRE_AUTH_TX;
       case SIGNER_KEY_TYPE_HASH_X:
-        return StrKey.encodeSha256Hash(key);
+        return StrKey.VersionByte.SHA256_HASH;
       case SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD:
-        return StrKey.encodeSignedPayload(key);
+        return StrKey.VersionByte.SIGNED_PAYLOAD;
       default:
         throw new IllegalArgumentException("Unknown SignerKeyType: " + type);
     }
@@ -111,7 +127,8 @@ public class SignerKey {
     } else if (StrKey.isValidSignedPayload(encodedSignerKey)) {
       return fromEd25519SignedPayload(encodedSignerKey);
     } else {
-      throw new IllegalArgumentException("Invalid encoded signer key: " + encodedSignerKey);
+      throw new IllegalArgumentException(
+          "Invalid encoded signer key, expected a G..., T..., X..., or P... strkey");
     }
   }
 
@@ -120,6 +137,7 @@ public class SignerKey {
    *
    * @param key The 32-byte Ed25519 public key
    * @return A new SignerKey instance of type ED25519
+   * @throws IllegalArgumentException if the key is not 32 bytes long
    */
   public static SignerKey fromEd25519PublicKey(byte[] key) {
     return new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519);
@@ -146,6 +164,7 @@ public class SignerKey {
    *
    * @param key The 32-byte transaction hash
    * @return A new SignerKey instance of type PRE_AUTH_TX
+   * @throws IllegalArgumentException if the key is not 32 bytes long
    */
   public static SignerKey fromPreAuthTx(byte[] key) {
     return new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_PRE_AUTH_TX);
@@ -181,6 +200,7 @@ public class SignerKey {
    *
    * @param key The 32-byte SHA-256 hash
    * @return A new SignerKey instance of type HASH_X
+   * @throws IllegalArgumentException if the key is not 32 bytes long
    */
   public static SignerKey fromSha256Hash(byte[] key) {
     return new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_HASH_X);
@@ -208,6 +228,7 @@ public class SignerKey {
    *
    * @param key The encoded payload containing the Ed25519 public key and payload
    * @return A new SignerKey instance of type ED25519_SIGNED_PAYLOAD
+   * @throws IllegalArgumentException if the key is not a valid encoded payload
    */
   public static SignerKey fromEd25519SignedPayload(byte[] key) {
     return new SignerKey(key, SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD);
@@ -285,45 +306,15 @@ public class SignerKey {
           "SignerKey type must be SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD");
     }
 
-    // Validate key length: min 40 bytes (32 + 4 + 4), max 100 bytes (32 + 4 + 64)
-    if (key.length < 40 || key.length > 100) {
-      throw new IllegalArgumentException(
-          "Invalid signed payload key length, must be between 40 and 100 bytes, got " + key.length);
-    }
+    // The key array is shared with the caller, so it may have changed since the constructor
+    // checked it. Check and read a copy, which can't change in between.
+    byte[] data = key.clone();
+    StrKey.checkData(StrKey.VersionByte.SIGNED_PAYLOAD, data);
 
-    byte[] lengthBytes = Arrays.copyOfRange(key, 32, 36);
+    byte[] lengthBytes = Arrays.copyOfRange(data, 32, 36);
     int payloadLength = ByteBuffer.wrap(lengthBytes).getInt();
-
-    // Validate payload length: must be between 1 and 64 bytes
-    if (payloadLength < 1 || payloadLength > SIGNED_PAYLOAD_MAX_PAYLOAD_LENGTH) {
-      throw new IllegalArgumentException(
-          "Invalid payload length, must be between 1 and "
-              + SIGNED_PAYLOAD_MAX_PAYLOAD_LENGTH
-              + ", got "
-              + payloadLength);
-    }
-
-    // Validate total length matches expected (32 + 4 + payloadLength + padding)
-    int padding = (4 - payloadLength % 4) % 4;
-    int expectedLength = 32 + 4 + payloadLength + padding;
-    if (key.length != expectedLength) {
-      throw new IllegalArgumentException(
-          "Invalid signed payload key length, expected "
-              + expectedLength
-              + " bytes, got "
-              + key.length);
-    }
-
-    // Validate padding bytes are all zeros
-    for (int i = 36 + payloadLength; i < key.length; i++) {
-      if (key[i] != 0) {
-        throw new IllegalArgumentException(
-            "Invalid signed payload key, padding bytes must be zero");
-      }
-    }
-
-    byte[] publicKeyBytes = Arrays.copyOfRange(key, 0, 32);
-    byte[] payload = Arrays.copyOfRange(key, 36, 36 + payloadLength);
+    byte[] publicKeyBytes = Arrays.copyOfRange(data, 0, 32);
+    byte[] payload = Arrays.copyOfRange(data, 36, 36 + payloadLength);
     return new Ed25519SignedPayload(publicKeyBytes, payload);
   }
 
@@ -421,9 +412,14 @@ public class SignerKey {
      *
      * @param ed25519PublicKey The 32-byte Ed25519 public key
      * @param payload The payload to be signed (1-64 bytes)
-     * @throws IllegalArgumentException if the payload length is not between 1 and 64
+     * @throws IllegalArgumentException if the public key is not 32 bytes long, or the payload
+     *     length is not between 1 and 64
      */
     public Ed25519SignedPayload(byte[] ed25519PublicKey, byte[] payload) {
+      if (ed25519PublicKey.length != 32) {
+        throw new IllegalArgumentException(
+            "Invalid Ed25519 public key length, expected 32 bytes, got " + ed25519PublicKey.length);
+      }
       if (payload.length < 1 || payload.length > SIGNED_PAYLOAD_MAX_PAYLOAD_LENGTH) {
         throw new IllegalArgumentException(
             "Invalid payload length, must be between 1 and "

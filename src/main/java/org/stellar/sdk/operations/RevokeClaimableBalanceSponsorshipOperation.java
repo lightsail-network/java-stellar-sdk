@@ -59,7 +59,7 @@ public class RevokeClaimableBalanceSponsorshipOperation extends Operation {
     try {
       balanceId = ClaimableBalanceID.fromXdrByteArray(balanceIdBytes);
     } catch (IOException e) {
-      throw new IllegalArgumentException("invalid balanceId: " + this.balanceId, e);
+      throw new IllegalArgumentException("invalid balanceId", e);
     }
 
     RevokeSponsorshipOp op = new RevokeSponsorshipOp();
@@ -87,7 +87,8 @@ public class RevokeClaimableBalanceSponsorshipOperation extends Operation {
       extends OperationBuilder<C, B> {
     public B balanceId(@NonNull String balanceId) {
       if (balanceId.length() != 8 + 64) {
-        throw new IllegalArgumentException("invalid balanceId: " + balanceId);
+        throw new IllegalArgumentException(
+            "invalid balanceId, expected 72 hex characters, got " + balanceId.length());
       }
       this.balanceId = balanceId.toLowerCase();
       return self();

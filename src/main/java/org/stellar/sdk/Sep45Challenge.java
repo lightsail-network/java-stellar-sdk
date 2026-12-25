@@ -215,14 +215,12 @@ public class Sep45Challenge {
 
     // Validate client contract ID
     if (!StrKey.isValidContract(clientContractId)) {
-      throw new InvalidSep45ChallengeException(
-          "clientContractId: " + clientContractId + " is not a valid contract id");
+      throw new InvalidSep45ChallengeException("clientContractId is not a valid contract id");
     }
 
     // Validate web auth contract ID
     if (!StrKey.isValidContract(webAuthContractId)) {
-      throw new InvalidSep45ChallengeException(
-          "webAuthContractId: " + webAuthContractId + " is not a valid contract id");
+      throw new InvalidSep45ChallengeException("webAuthContractId is not a valid contract id");
     }
 
     // Validate client domain and client domain account ID consistency
@@ -363,14 +361,12 @@ public class Sep45Challenge {
 
     // Validate server account ID
     if (!StrKey.isValidEd25519PublicKey(serverAccountId)) {
-      throw new InvalidSep45ChallengeException(
-          "serverAccountId: " + serverAccountId + " is not a valid account id");
+      throw new InvalidSep45ChallengeException("serverAccountId is not a valid account id");
     }
 
     // Validate web auth contract ID
     if (!StrKey.isValidContract(webAuthContractId)) {
-      throw new InvalidSep45ChallengeException(
-          "webAuthContractId: " + webAuthContractId + " is not a valid contract id");
+      throw new InvalidSep45ChallengeException("webAuthContractId is not a valid contract id");
     }
 
     // Decode the authorization entries
@@ -505,8 +501,7 @@ public class Sep45Challenge {
 
     // Validate client contract ID
     if (!StrKey.isValidContract(account)) {
-      throw new InvalidSep45ChallengeException(
-          "account: " + account + " is not a valid contract id");
+      throw new InvalidSep45ChallengeException("account is not a valid contract id");
     }
 
     // Validate home domain

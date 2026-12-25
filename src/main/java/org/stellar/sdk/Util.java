@@ -44,14 +44,14 @@ public class Util {
   public static byte[] hexToBytes(String s) {
     int len = s.length();
     if (len % 2 != 0) {
-      throw new IllegalArgumentException("Invalid hex string: " + s);
+      throw new IllegalArgumentException("Invalid hex string, the length must be even, got " + len);
     }
     byte[] bytes = new byte[len / 2];
     for (int i = 0; i < len; i += 2) {
       int high = Character.digit(s.charAt(i), 16);
       int low = Character.digit(s.charAt(i + 1), 16);
       if (high == -1 || low == -1) {
-        throw new IllegalArgumentException("Invalid hex string: " + s);
+        throw new IllegalArgumentException("Invalid hex string, it contains a non-hex character");
       }
       bytes[i / 2] = (byte) ((high << 4) | low);
     }
