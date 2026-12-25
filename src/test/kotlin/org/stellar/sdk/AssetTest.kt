@@ -75,7 +75,7 @@ class AssetTest :
         test("should throw exception for invalid issuer") {
           val exception =
             shouldThrow<IllegalArgumentException> { AssetTypeCreditAlphaNum4("USD", invalidIssuer) }
-          exception.message shouldBe "Invalid issuer: $invalidIssuer"
+          exception.message shouldBe "Invalid issuer, expected a G... account ID"
         }
       }
 
@@ -147,7 +147,7 @@ class AssetTest :
             shouldThrow<IllegalArgumentException> {
               AssetTypeCreditAlphaNum12("LONGCODE", invalidIssuer)
             }
-          exception.message shouldBe "Invalid issuer: $invalidIssuer"
+          exception.message shouldBe "Invalid issuer, expected a G... account ID"
         }
       }
 
@@ -356,10 +356,10 @@ class AssetTest :
     context("Asset creation methods") {
       test("should create asset from canonical form with invalid format") {
         val exception1 = shouldThrow<IllegalArgumentException> { Asset.create("invalidformat") }
-        exception1.message shouldBe "invalid asset invalidformat"
+        exception1.message shouldBe "invalid asset, expected \"native\" or \"CODE:ISSUER\""
 
         val exception2 = shouldThrow<IllegalArgumentException> { Asset.create("USD:ISSUER:EXTRA") }
-        exception2.message shouldBe "invalid asset USD:ISSUER:EXTRA"
+        exception2.message shouldBe "invalid asset, expected \"native\" or \"CODE:ISSUER\""
       }
 
       test("should create asset with create method using type parameter") {

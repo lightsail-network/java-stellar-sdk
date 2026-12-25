@@ -69,7 +69,7 @@ public class ClaimClaimableBalanceOperationTest {
               .build();
       fail();
     } catch (IllegalArgumentException e) {
-      assertEquals("invalid balanceId: ", e.getMessage());
+      assertEquals("invalid balanceId, expected 72 hex characters, got 0", e.getMessage());
     }
   }
 
@@ -101,7 +101,7 @@ public class ClaimClaimableBalanceOperationTest {
               .build();
       fail();
     } catch (IllegalArgumentException e) {
-      assertEquals("invalid balanceId: " + balanceId, e.getMessage());
+      assertEquals("invalid balanceId, expected 72 hex characters, got 8", e.getMessage());
     }
   }
 }

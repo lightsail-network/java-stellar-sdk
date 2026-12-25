@@ -1,6 +1,7 @@
 package org.stellar.sdk
 
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withTests
 import io.kotest.matchers.shouldBe
@@ -327,34 +328,26 @@ class StrKeyTest :
       }
 
       test("decode with zero payload length should fail") {
-        // 32 bytes public key + 4 bytes length (0) + 4 bytes padding = 40 bytes
-        // But payloadLength = 0 means padding calc gives 0, so actual = 36 bytes
-        // This will fail the minimum length check first
-        val rawKey = ByteArray(40)
-        // payload length is 0 (default), which should be rejected
-        val encoded = StrKey.encodeSignedPayload(rawKey)
+        // 32 bytes public key + 4 bytes length (0) + 4 bytes of zeros = 40 bytes
+        val encoded = "PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC2CW"
         shouldThrow<IllegalArgumentException> { StrKey.decodeSignedPayload(encoded) }
           .message shouldBe
-          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64, got 0"
+          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64"
       }
 
       test("decode with payload length > 64 should fail") {
-        // Craft raw data with payload length = 65
-        val rawKey = ByteArray(100)
-        rawKey[35] = 65 // Set payload length to 65
-        val encoded = StrKey.encodeSignedPayload(rawKey)
+        // 32 bytes public key + 4 bytes length (65) + 64 bytes of zeros = 100 bytes
+        val encoded =
+          "PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADCZM"
         shouldThrow<IllegalArgumentException> { StrKey.decodeSignedPayload(encoded) }
           .message shouldBe
-          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64, got 65"
+          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64"
       }
 
       test("decode with non-zero padding should fail") {
-        // 32 bytes public key + 4 bytes length (1) + 1 byte payload + 3 bytes padding = 40 bytes
-        val rawKey = ByteArray(40)
-        rawKey[35] = 1 // payload length = 1
-        rawKey[36] = 0x42 // payload byte
-        rawKey[37] = 0x01 // non-zero padding (should be 0)
-        val encoded = StrKey.encodeSignedPayload(rawKey)
+        // 32 bytes public key + 4 bytes length (1) + 1 byte payload + 3 bytes padding = 40 bytes,
+        // where the first padding byte is 1
+        val encoded = "PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUEAIAAAQTK"
         shouldThrow<IllegalArgumentException> { StrKey.decodeSignedPayload(encoded) }
           .message shouldBe "Invalid Ed25519 Signed Payload Key, padding bytes must be zero"
       }
@@ -427,39 +420,71 @@ class StrKeyTest :
       }
     }
 
-    test("decode version byte") {
-      StrKey.decodeVersionByte("GDW6AUTBXTOC7FIKUO5BOO3OGLK4SF7ZPOBLMQHMZDI45J2Z6VXRB5NR") shouldBe
-        StrKey.VersionByte.ACCOUNT_ID
-      StrKey.decodeVersionByte(
-        "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAAJLK"
-      ) shouldBe StrKey.VersionByte.MED25519_PUBLIC_KEY
-      StrKey.decodeVersionByte("SDJHRQF4GCMIIKAAAQ6IHY42X73FQFLHUULAPSKKD4DFDM7UXWWCRHBE") shouldBe
-        StrKey.VersionByte.SEED
-      StrKey.decodeVersionByte("TAQCSRX2RIDJNHFIFHWD63X7D7D6TRT5Y2S6E3TEMXTG5W3OECHZ2OG4") shouldBe
-        StrKey.VersionByte.PRE_AUTH_TX
-      StrKey.decodeVersionByte("XDRPF6NZRR7EEVO7ESIWUDXHAOMM2QSKIQQBJK6I2FB7YKDZES5UCLWD") shouldBe
-        StrKey.VersionByte.SHA256_HASH
-      StrKey.decodeVersionByte(
-        "PDPYP7E6NEYZSVOTV6M23OFM2XRIMPDUJABHGHHH2Y67X7JL25GW6AAAAAAAAAAAAAAJEVA"
-      ) shouldBe StrKey.VersionByte.SIGNED_PAYLOAD
-      StrKey.decodeVersionByte("CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA") shouldBe
-        StrKey.VersionByte.CONTRACT
-      StrKey.decodeVersionByte("LA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUPJN") shouldBe
-        StrKey.VersionByte.LIQUIDITY_POOL
-      StrKey.decodeVersionByte(
-        "BAAD6DBUX6J22DMZOHIEZTEQ64CVCHEDRKWZONFEUL5Q26QD7R76RGR4TU"
-      ) shouldBe StrKey.VersionByte.CLAIMABLE_BALANCE
-      StrKey.decodeVersionByte(
-        "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWC"
-      ) shouldBe StrKey.VersionByte.MUXED_CONTRACT
+    test("decoding rejects non-ASCII characters") {
+      val accountId = "GDW6AUTBXTOC7FIKUO5BOO3OGLK4SF7ZPOBLMQHMZDI45J2Z6VXRB5NR"
+      StrKey.isValidEd25519PublicKey(accountId) shouldBe true
+      // U+0157 has the same low byte as the W it replaces.
+      for (invalid in
+        listOf(accountId.replaceFirst("W", "\u0157"), accountId.dropLast(1) + "\u00e9")) {
+        StrKey.isValidEd25519PublicKey(invalid) shouldBe false
+        shouldThrow<IllegalArgumentException> { StrKey.decodeEd25519PublicKey(invalid) }
+          .message shouldBe "Invalid base32 encoded string"
+      }
     }
 
-    test("decode version byte throws exception for invalid input") {
-      val exception =
-        shouldThrow<IllegalArgumentException> {
-          StrKey.decodeVersionByte("INVALIDBXTOC7FIKUO5BOO3OGLK4SF7ZPOBLMQHMZDI45J2Z6INVALID")
+    context("encoding rejects data that decoding would reject") {
+      val encoders =
+        listOf<Triple<String, Int, (ByteArray) -> Unit>>(
+          Triple("ed25519 public key", 32) { StrKey.encodeEd25519PublicKey(it) },
+          Triple("ed25519 secret seed", 32) { StrKey.encodeEd25519SecretSeed(it) },
+          Triple("pre auth tx", 32) { StrKey.encodePreAuthTx(it) },
+          Triple("sha256 hash", 32) { StrKey.encodeSha256Hash(it) },
+          Triple("contract", 32) { StrKey.encodeContract(it) },
+          Triple("liquidity pool", 32) { StrKey.encodeLiquidityPool(it) },
+          Triple("claimable balance", 33) { StrKey.encodeClaimableBalance(it) },
+          Triple("med25519 public key", 40) { StrKey.encodeMed25519PublicKey(it) },
+          Triple("muxed contract", 40) { StrKey.encodeMuxedContract(it) },
+        )
+      withTests(nameFn = { "${it.first} of the wrong length" }, encoders) { (_, length, encode) ->
+        encode(ByteArray(length))
+        for (wrongLength in listOf(0, length - 1, length + 1)) {
+          shouldThrow<IllegalArgumentException> { encode(ByteArray(wrongLength)) }.message shouldBe
+            "Invalid data length, expected $length bytes, got $wrongLength"
         }
-      exception.message shouldBe "Version byte is invalid"
+      }
+
+      test("claimable balance of an unknown type") {
+        shouldThrow<IllegalArgumentException> {
+          StrKey.encodeClaimableBalance(ByteArray(33).also { it[0] = 1 })
+        }
+      }
+
+      // A 32-byte key, the 4-byte length of the payload, then the payload and its padding.
+      fun signedPayload(payloadLength: Int, size: Int) =
+        ByteArray(size).also { it[35] = payloadLength.toByte() }
+
+      test("signed payload") {
+        StrKey.isValidSignedPayload(StrKey.encodeSignedPayload(signedPayload(1, 40))) shouldBe true
+        StrKey.isValidSignedPayload(StrKey.encodeSignedPayload(signedPayload(64, 100))) shouldBe
+          true
+
+        val invalid =
+          mapOf(
+            "empty data" to ByteArray(0),
+            "no room for a payload" to signedPayload(0, 36),
+            "empty payload" to signedPayload(0, 40),
+            "payload over 64 bytes" to signedPayload(65, 100),
+            "payload shorter than its length" to signedPayload(8, 40),
+            "bytes after the padding" to signedPayload(1, 44),
+            "length that isn't a multiple of 4" to signedPayload(5, 41),
+            "non-zero padding" to signedPayload(1, 40).also { it[39] = 1 },
+          )
+        for ((name, data) in invalid) {
+          withClue(name) {
+            shouldThrow<IllegalArgumentException> { StrKey.encodeSignedPayload(data) }
+          }
+        }
+      }
     }
 
     context("toMuxedAccountBytes and fromMuxedAccountBytes") {

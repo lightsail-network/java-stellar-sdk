@@ -4,7 +4,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import lombok.NonNull;
@@ -26,6 +25,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "G..." representation of the key
+   * @throws IllegalArgumentException if the data is not 32 bytes long
    */
   public static String encodeEd25519PublicKey(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.ACCOUNT_ID, data);
@@ -62,6 +62,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "S..." representation of the key in char array
+   * @throws IllegalArgumentException if the data is not 32 bytes long
    */
   public static char[] encodeEd25519SecretSeed(byte[] data) {
     return encodeCheck(VersionByte.SEED, data);
@@ -97,6 +98,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "T..." representation of the key
+   * @throws IllegalArgumentException if the data is not 32 bytes long
    */
   public static String encodePreAuthTx(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.PRE_AUTH_TX, data);
@@ -133,6 +135,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "X..." representation of the key
+   * @throws IllegalArgumentException if the data is not 32 bytes long
    */
   public static String encodeSha256Hash(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.SHA256_HASH, data);
@@ -167,8 +170,11 @@ public class StrKey {
   /**
    * Encodes raw data to strkey signed payload (P...)
    *
-   * @param data data to encode
+   * @param data data to encode, the 32-byte public key followed by the payload as XDR opaque data:
+   *     its 4-byte big-endian length, its bytes, and zeros up to a multiple of 4 bytes
    * @return "P..." representation of the key
+   * @throws IllegalArgumentException if the data is not in this format or the payload is not
+   *     between 1 and 64 bytes long
    */
   public static String encodeSignedPayload(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.SIGNED_PAYLOAD, data);
@@ -205,6 +211,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "C..." representation of the key
+   * @throws IllegalArgumentException if the data is not 32 bytes long
    */
   public static String encodeContract(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.CONTRACT, data);
@@ -241,6 +248,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "L..." representation of the key
+   * @throws IllegalArgumentException if the data is not 32 bytes long
    */
   public static String encodeLiquidityPool(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.LIQUIDITY_POOL, data);
@@ -277,6 +285,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "B..." representation of the key
+   * @throws IllegalArgumentException if the data is not a zero type byte followed by a 32-byte hash
    */
   public static String encodeClaimableBalance(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.CLAIMABLE_BALANCE, data);
@@ -313,6 +322,7 @@ public class StrKey {
    *
    * @param data data to encode
    * @return "M..." representation of the key
+   * @throws IllegalArgumentException if the data is not 40 bytes long
    */
   public static String encodeMed25519PublicKey(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.MED25519_PUBLIC_KEY, data);
@@ -349,6 +359,7 @@ public class StrKey {
    *
    * @param data data to encode, the 32-byte contract ID followed by the 8-byte big-endian ID
    * @return "W..." representation of the muxed contract address
+   * @throws IllegalArgumentException if the data is not 40 bytes long
    */
   public static String encodeMuxedContract(byte[] data) {
     char[] encoded = encodeCheck(VersionByte.MUXED_CONTRACT, data);
@@ -381,18 +392,9 @@ public class StrKey {
     }
   }
 
-  static VersionByte decodeVersionByte(String data) {
-    byte[] dataBytes = data.getBytes(StandardCharsets.UTF_8);
-    byte[] decoded = base32decode(dataBytes);
-    byte decodedVersionByte = decoded[0];
-    Optional<VersionByte> versionByteOptional = VersionByte.findByValue(decodedVersionByte);
-    if (!versionByteOptional.isPresent()) {
-      throw new IllegalArgumentException("Version byte is invalid");
-    }
-    return versionByteOptional.get();
-  }
-
   static char[] encodeCheck(VersionByte versionByte, byte[] data) {
+    checkData(versionByte, data);
+
     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
     outputStream.write(versionByte.getValue());
     try {
@@ -432,6 +434,10 @@ public class StrKey {
   static byte[] decodeCheck(VersionByte versionByte, char[] encoded) {
     byte[] bytes = new byte[encoded.length];
     for (int i = 0; i < encoded.length; i++) {
+      // The cast to a byte would turn some non-ASCII characters into valid base32 ones.
+      if (encoded[i] > 127) {
+        throw new IllegalArgumentException("Invalid base32 encoded string");
+      }
       bytes[i] = (byte) encoded[i];
     }
 
@@ -467,14 +473,41 @@ public class StrKey {
     byte[] data = Arrays.copyOfRange(payload, 1, payload.length);
     byte[] checksum = Arrays.copyOfRange(decoded, decoded.length - 2, decoded.length);
 
-    // Check the data length
-    switch (decodedVersionByteEnum) {
+    checkData(decodedVersionByteEnum, data);
+
+    if (decodedVersionByteEnum != versionByte) {
+      throw new IllegalArgumentException("Version byte mismatch");
+    }
+
+    byte[] expectedChecksum = StrKey.calculateChecksum(payload);
+
+    if (!Arrays.equals(expectedChecksum, checksum)) {
+      throw new IllegalArgumentException("Checksum invalid");
+    }
+
+    if (VersionByte.SEED.getValue() == decodedVersionByte) {
+      Arrays.fill(bytes, (byte) 0);
+      Arrays.fill(decoded, (byte) 0);
+      Arrays.fill(payload, (byte) 0);
+    }
+    return data;
+  }
+
+  /**
+   * Checks that a strkey of the given type can hold the data. Encoding and decoding share this
+   * check, so the SDK never produces a strkey that it can't read back.
+   *
+   * @throws IllegalArgumentException if the data has the wrong length or format for the type
+   */
+  static void checkData(VersionByte versionByte, byte[] data) {
+    switch (versionByte) {
       case SIGNED_PAYLOAD:
         if (data.length < 32 + 4 + 4 || data.length > 32 + 4 + 64) {
           throw new IllegalArgumentException(
               "Invalid data length, the length should be between 40 and 100 bytes, got "
                   + data.length);
         }
+        checkSignedPayload(data);
         break;
       case MED25519_PUBLIC_KEY:
       case MUXED_CONTRACT:
@@ -485,8 +518,7 @@ public class StrKey {
         break;
       case CLAIMABLE_BALANCE:
         if (data.length != 32 + 1) {
-          // If we are encoding a claimable balance, the binary bytes of the key has a length of
-          // 33-bytes:
+          // The binary bytes of a claimable balance have a length of 33 bytes:
           // 1-byte value indicating the type of claimable balance, where 0x00 maps to V0, and a
           // 32-byte SHA256 hash.
           throw new IllegalArgumentException(
@@ -507,48 +539,36 @@ public class StrKey {
         }
         break;
     }
+  }
 
-    if (decodedVersionByteEnum != versionByte) {
-      throw new IllegalArgumentException("Version byte mismatch");
+  private static void checkSignedPayload(byte[] data) {
+    byte[] lengthBytes = Arrays.copyOfRange(data, 32, 36);
+    int payloadLength = ByteBuffer.wrap(lengthBytes).getInt();
+
+    // Validate payload length: must be between 1 and 64 bytes. The value is part of the data, so
+    // the message leaves it out.
+    if (payloadLength < 1 || payloadLength > 64) {
+      throw new IllegalArgumentException(
+          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64");
     }
 
-    byte[] expectedChecksum = StrKey.calculateChecksum(payload);
-
-    if (!Arrays.equals(expectedChecksum, checksum)) {
-      throw new IllegalArgumentException("Checksum invalid");
+    int padding = (4 - payloadLength % 4) % 4;
+    int expectedLength = 36 + payloadLength + padding;
+    if (data.length != expectedLength) {
+      throw new IllegalArgumentException(
+          "Invalid Ed25519 Signed Payload Key, expected "
+              + expectedLength
+              + " bytes, got "
+              + data.length);
     }
 
-    if (VersionByte.SIGNED_PAYLOAD.getValue() == decodedVersionByte) {
-      byte[] lengthBytes = Arrays.copyOfRange(data, 32, 36);
-      int payloadLength = ByteBuffer.wrap(lengthBytes).getInt();
-
-      // Validate payload length: must be between 1 and 64 bytes
-      if (payloadLength < 1 || payloadLength > 64) {
+    // Validate padding bytes are all zeros
+    for (int i = 36 + payloadLength; i < data.length; i++) {
+      if (data[i] != 0) {
         throw new IllegalArgumentException(
-            "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64, got "
-                + payloadLength);
-      }
-
-      int padding = (4 - payloadLength % 4) % 4;
-      if (data.length % 4 != 0 || payloadLength + padding != data.length - 36) {
-        throw new IllegalArgumentException("Invalid Ed25519 Signed Payload Key");
-      }
-
-      // Validate padding bytes are all zeros
-      for (int i = 36 + payloadLength; i < data.length; i++) {
-        if (data[i] != 0) {
-          throw new IllegalArgumentException(
-              "Invalid Ed25519 Signed Payload Key, padding bytes must be zero");
-        }
+            "Invalid Ed25519 Signed Payload Key, padding bytes must be zero");
       }
     }
-
-    if (VersionByte.SEED.getValue() == decodedVersionByte) {
-      Arrays.fill(bytes, (byte) 0);
-      Arrays.fill(decoded, (byte) 0);
-      Arrays.fill(payload, (byte) 0);
-    }
-    return data;
   }
 
   private static byte[] calculateChecksum(byte[] bytes) {

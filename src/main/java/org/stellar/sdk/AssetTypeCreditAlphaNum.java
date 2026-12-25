@@ -37,7 +37,7 @@ public abstract class AssetTypeCreditAlphaNum extends Asset {
    */
   public AssetTypeCreditAlphaNum(@NonNull String code, @NonNull String issuer) {
     if (!StrKey.isValidEd25519PublicKey(issuer)) {
-      throw new IllegalArgumentException("Invalid issuer: " + issuer);
+      throw new IllegalArgumentException("Invalid issuer, expected a G... account ID");
     }
 
     this.code = code;
