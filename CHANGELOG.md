@@ -2,6 +2,10 @@
 
 ## Pending
 
+### Update
+- fix: `Price` requires a numerator and a denominator greater than 0, as the network does, and `Price.fromString` throws `IllegalArgumentException` for a price that a 32-bit fraction can't represent, instead of returning one such as `1/0` or `0/1`. Decoding an operation with an invalid price throws as well. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
+- fix: `Price.toString` no longer uses scientific notation for prices below 0.000001. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
+
 ## 6.1.0
 
 **This release fixes two security issues in SEP-10 challenge verification. Servers that authenticate clients with `Sep10Challenge` should upgrade.**

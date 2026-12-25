@@ -27,16 +27,42 @@ public class Price {
   int denominator;
 
   /**
+   * Creates a price from a fraction.
+   *
+   * @param numerator the numerator of the price fraction, must be greater than 0
+   * @param denominator the denominator of the price fraction, must be greater than 0
+   * @throws IllegalArgumentException if the numerator or the denominator is not greater than 0
+   */
+  public Price(int numerator, int denominator) {
+    if (numerator <= 0 || denominator <= 0) {
+      throw new IllegalArgumentException(
+          "Invalid price "
+              + numerator
+              + "/"
+              + denominator
+              + ", the numerator and denominator must be greater than 0");
+    }
+    this.numerator = numerator;
+    this.denominator = denominator;
+  }
+
+  /**
    * Approximates <code>price</code> to a fraction. Please remember that this function can give
    * unexpected results for values that cannot be represented as a fraction with 32-bit numerator
    * and denominator. It's safer to create a Price object using the constructor.
    *
    * @param price Ex. "1.25"
    * @return a new {@link Price} instance
+   * @throws IllegalArgumentException if the price is not a number between 1/2147483647 and
+   *     2147483647, the range of a fraction with 32-bit numerator and denominator
    */
   public static Price fromString(@NonNull String price) {
     BigDecimal maxInt = new BigDecimal(Integer.MAX_VALUE);
     BigDecimal number = new BigDecimal(price);
+    if (number.compareTo(maxInt) > 0 || number.multiply(maxInt).compareTo(BigDecimal.ONE) < 0) {
+      throw new IllegalArgumentException(
+          "Invalid price " + price + ", it must be between 1/2147483647 and 2147483647");
+    }
     BigDecimal a;
     BigDecimal f;
     List<BigDecimal[]> fractions = new ArrayList<BigDecimal[]>();
@@ -71,6 +97,7 @@ public class Price {
    *
    * @param price the XDR Price object
    * @return a new {@link Price} instance
+   * @throws IllegalArgumentException if the numerator or the denominator is not greater than 0
    */
   public static Price fromXdr(org.stellar.sdk.xdr.Price price) {
     return new Price(price.getN().getInt32(), price.getD().getInt32());
@@ -93,7 +120,7 @@ public class Price {
   }
 
   /**
-   * Returns price as a string.
+   * Returns price as a decimal string, without scientific notation.
    *
    * @return the string representation of this Price
    */
@@ -101,6 +128,6 @@ public class Price {
   public String toString() {
     MathContext mc = MathContext.DECIMAL64;
     BigDecimal result = new BigDecimal(this.numerator).divide(new BigDecimal(this.denominator), mc);
-    return result.toString();
+    return result.toPlainString();
   }
 }
