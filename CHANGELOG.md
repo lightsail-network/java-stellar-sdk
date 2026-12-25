@@ -5,6 +5,7 @@
 ### Update
 - fix: `Price` requires a numerator and a denominator greater than 0, as the network does, and `Price.fromString` throws `IllegalArgumentException` for a price that a 32-bit fraction can't represent, instead of returning one such as `1/0` or `0/1`. Decoding an operation with an invalid price throws as well. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
 - fix: `Price.toString` no longer uses scientific notation for prices below 0.000001. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
+- fix: `Auth.authorizeEntry` throws `IllegalArgumentException` when `validUntilLedgerSeq` differs from the value that a signature on another credential node of the entry commits to, instead of silently invalidating that signature. A `forAddress` that matches no credential node is now rejected before the signer is called. ([#840](https://github.com/lightsail-network/java-stellar-sdk/issues/840))
 
 ## 6.1.0
 
