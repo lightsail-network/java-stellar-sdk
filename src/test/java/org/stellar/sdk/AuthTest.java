@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import org.junit.Test;
 import org.stellar.sdk.scval.Scv;
 import org.stellar.sdk.xdr.EnvelopeType;
@@ -1134,6 +1136,129 @@ public class AuthTest {
   }
 
   @Test
+  public void testSignAuthorizeEntryWithForAddressNoMatchDoesNotCallSigner() {
+    SorobanAuthorizationEntry entry =
+        buildDelegatesEntry(deterministicKeyPair((byte) 1), delegate((byte) 2));
+    String unknownAddress = deterministicKeyPair((byte) 3).getAccountId();
+
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                Auth.authorizeEntry(
+                    entry, UNUSED_SIGNER, 654656L, Network.TESTNET, unknownAddress));
+    assertEquals(
+        "the authorization entry has no credential node for address " + unknownAddress,
+        e.getMessage());
+  }
+
+  @Test
+  public void testSignAuthorizeEntryWithDifferentExpirationAfterAnotherNodeSignedThrows() {
+    KeyPair account = deterministicKeyPair((byte) 1);
+    SorobanAuthorizationEntry entry =
+        buildDelegatesEntry(account, delegate((byte) 2, delegate((byte) 3)), delegate((byte) 4));
+
+    // Whichever node is signed first, every other node has to use the same expiration.
+    List<KeyPair> signers =
+        Arrays.asList(
+            account,
+            deterministicKeyPair((byte) 2),
+            deterministicKeyPair((byte) 3),
+            deterministicKeyPair((byte) 4));
+    for (KeyPair first : signers) {
+      SorobanAuthorizationEntry signedEntry =
+          Auth.authorizeEntry(entry, first, 1000L, Network.TESTNET, first.getAccountId());
+      for (KeyPair second : signers) {
+        if (second == first) {
+          continue;
+        }
+        IllegalArgumentException e =
+            assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                    Auth.authorizeEntry(
+                        signedEntry, UNUSED_SIGNER, 2000L, Network.TESTNET, second.getAccountId()));
+        assertEquals(
+            "the authorization entry already carries a signature that commits to validUntilLedgerSeq 1000, signing with 2000 would invalidate it",
+            e.getMessage());
+      }
+      if (first != account) {
+        // Without a forAddress, the top-level node is the one to sign.
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> Auth.authorizeEntry(signedEntry, UNUSED_SIGNER, 2000L, Network.TESTNET));
+      }
+    }
+  }
+
+  @Test
+  public void testSignAuthorizeEntryWithSameExpirationKeepsEverySignatureValid() {
+    KeyPair account = deterministicKeyPair((byte) 1);
+    KeyPair delegate = deterministicKeyPair((byte) 2);
+    KeyPair nestedDelegate = deterministicKeyPair((byte) 3);
+    SorobanAuthorizationEntry entry =
+        buildDelegatesEntry(account, delegate((byte) 2, delegate((byte) 3)));
+    for (KeyPair signer : Arrays.asList(nestedDelegate, account, delegate)) {
+      entry = Auth.authorizeEntry(entry, signer, 1000L, Network.TESTNET, signer.getAccountId());
+    }
+
+    byte[] payload =
+        Auth.authorizationPayloadHash(
+            Auth.buildAuthorizationEntryPreimage(entry, 1000L, Network.TESTNET));
+    SorobanAddressCredentialsWithDelegates withDelegates =
+        entry.getCredentials().getAddressWithDelegates();
+    SorobanDelegateSignature delegateNode = withDelegates.getDelegates()[0];
+    assertEquals(
+        1000L,
+        withDelegates
+            .getAddressCredentials()
+            .getSignatureExpirationLedger()
+            .getUint32()
+            .getNumber()
+            .longValue());
+    assertTrue(verify(account, payload, withDelegates.getAddressCredentials().getSignature()));
+    assertTrue(verify(delegate, payload, delegateNode.getSignature()));
+    assertTrue(
+        verify(nestedDelegate, payload, delegateNode.getNestedDelegates()[0].getSignature()));
+  }
+
+  @Test
+  public void testSignAuthorizeEntryAgainWithDifferentExpiration() {
+    KeyPair account = deterministicKeyPair((byte) 1);
+    KeyPair delegate = deterministicKeyPair((byte) 2);
+    SCAddress address = new Address(account.getAccountId()).toSCAddress();
+
+    // Replacing the only signatures of an entry invalidates nothing. The delegate is listed twice,
+    // so both of its nodes are signed again.
+    SorobanAuthorizationEntry entry =
+        buildDelegatesEntry(account, delegate((byte) 2), delegate((byte) 3, delegate((byte) 2)));
+    assertEquals(
+        Auth.authorizeEntry(entry, delegate, 2000L, Network.TESTNET, delegate.getAccountId()),
+        Auth.authorizeEntry(
+            Auth.authorizeEntry(entry, delegate, 1000L, Network.TESTNET, delegate.getAccountId()),
+            delegate,
+            2000L,
+            Network.TESTNET,
+            delegate.getAccountId()));
+
+    for (SorobanCredentials credentials :
+        Arrays.asList(
+            entry.getCredentials(),
+            buildAddressCredentials(address, 0L),
+            buildAddressV2Credentials(address, 0L))) {
+      SorobanAuthorizationEntry unsignedEntry =
+          new SorobanAuthorizationEntry(credentials, buildInvocation());
+      assertEquals(
+          Auth.authorizeEntry(unsignedEntry, account, 2000L, Network.TESTNET),
+          Auth.authorizeEntry(
+              Auth.authorizeEntry(unsignedEntry, account, 1000L, Network.TESTNET),
+              account,
+              2000L,
+              Network.TESTNET));
+    }
+  }
+
+  @Test
   public void testBuildWithDelegatesEntryWrapsAddressV2Credentials() {
     KeyPair signer =
         KeyPair.fromSecretSeed("SAEZSI6DY7AXJFIYA4PM6SIBNEYYXIEM2MSOTHFGKHDW32MBQ7KVO6EN");
@@ -1819,6 +1944,34 @@ public class AuthTest {
         customSignatureVector,
         Auth.authorizeEntry(entry, preimage -> customSignature, 654656L, Network.TESTNET)
             .toXdrBase64());
+  }
+
+  private static final Auth.Signer UNUSED_SIGNER =
+      preimage -> {
+        throw new AssertionError("the signer must not be called");
+      };
+
+  /** Returns an unsigned delegate whose address is that of {@link #deterministicKeyPair(byte)}. */
+  private static Auth.DelegateSignature delegate(
+      byte fill, Auth.DelegateSignature... nestedDelegates) {
+    return new Auth.DelegateSignature(
+        deterministicKeyPair(fill).getAccountId(), null, Arrays.asList(nestedDelegates));
+  }
+
+  private static SorobanAuthorizationEntry buildDelegatesEntry(
+      KeyPair account, Auth.DelegateSignature... delegates) {
+    SCAddress address = new Address(account.getAccountId()).toSCAddress();
+    return Auth.buildWithDelegatesEntry(
+        new SorobanAuthorizationEntry(buildAddressV2Credentials(address, 0L), buildInvocation()),
+        0L,
+        Arrays.asList(delegates),
+        null);
+  }
+
+  private static boolean verify(KeyPair signer, byte[] payload, SCVal signature) {
+    SCVal sigStruct = Scv.fromVec(signature).iterator().next();
+    return signer.verify(
+        payload, Scv.fromBytes(Scv.fromMap(sigStruct).get(Scv.toSymbol("signature"))));
   }
 
   private static KeyPair deterministicKeyPair(byte fill) {

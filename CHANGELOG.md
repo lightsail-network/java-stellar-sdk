@@ -2,6 +2,9 @@
 
 ## Pending
 
+### Update
+- fix: `Auth.authorizeEntry` throws `IllegalArgumentException` when `validUntilLedgerSeq` differs from the value that a signature on another credential node of the entry commits to, instead of silently invalidating that signature. A `forAddress` that matches no credential node is now rejected before the signer is called. ([#840](https://github.com/lightsail-network/java-stellar-sdk/issues/840))
+
 ## 6.1.0
 
 **This release fixes two security issues in SEP-10 challenge verification. Servers that authenticate clients with `Sep10Challenge` should upgrade.**

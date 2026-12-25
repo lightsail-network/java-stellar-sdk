@@ -20,6 +20,7 @@ import org.stellar.sdk.xdr.Int64;
 import org.stellar.sdk.xdr.SCAddress;
 import org.stellar.sdk.xdr.SCAddressType;
 import org.stellar.sdk.xdr.SCVal;
+import org.stellar.sdk.xdr.SCValType;
 import org.stellar.sdk.xdr.SorobanAddressCredentials;
 import org.stellar.sdk.xdr.SorobanAddressCredentialsWithDelegates;
 import org.stellar.sdk.xdr.SorobanAuthorizationEntry;
@@ -298,12 +299,15 @@ public class Auth {
    *     one of these signers signs the <em>same</em> payload (bound to the top-level address), so
    *     the signature produced here is written to whichever node(s) carry {@code forAddress}.
    *     Because that shared payload commits to {@code validUntilLedgerSeq}, every signer of one
-   *     entry must use the same value — signing with a different value invalidates the signatures
-   *     collected so far. When {@code null}, the signature is written to the top-level credentials,
-   *     which preserves the behavior for {@code SOROBAN_CREDENTIALS_ADDRESS} / {@code
-   *     SOROBAN_CREDENTIALS_ADDRESS_V2} and for accounts whose signing key differs from the
-   *     credential address (e.g. multisig).
+   *     entry must use the same value — a different value is rejected once another node is signed,
+   *     as it would invalidate that signature. When {@code null}, the signature is written to the
+   *     top-level credentials, which preserves the behavior for {@code SOROBAN_CREDENTIALS_ADDRESS}
+   *     / {@code SOROBAN_CREDENTIALS_ADDRESS_V2} and for accounts whose signing key differs from
+   *     the credential address (e.g. multisig).
    * @return a signed Soroban authorization entry
+   * @throws IllegalArgumentException if no credential node carries {@code forAddress}, or if
+   *     another node already carries a signature that commits to a different {@code
+   *     validUntilLedgerSeq}
    */
   public static SorobanAuthorizationEntry authorizeEntry(
       SorobanAuthorizationEntry entry,
@@ -329,11 +333,44 @@ public class Auth {
           "Unsupported credentials type: " + clone.getCredentials().getDiscriminant());
     }
 
+    // CAP-71-01: the signature payload is shared across the top-level address and every
+    // (possibly nested) delegate, so this signer's signature is written to whichever credential
+    // node(s) carry `forAddress`. When no `forAddress` is given the signature goes to the
+    // top-level credentials.
+    SCAddress forScAddress = forAddress != null ? toAuthScAddress(forAddress) : null;
+    boolean signTopLevel =
+        forScAddress == null || addressCredentials.getAddress().equals(forScAddress);
+    boolean signedByOthers = !signTopLevel && isSigned(addressCredentials.getSignature());
+    List<SorobanDelegateSignature> delegatesToSign = new ArrayList<>();
+    for (SorobanDelegateSignature delegate : getAllDelegates(clone.getCredentials())) {
+      if (delegate.getAddress().equals(forScAddress)) {
+        delegatesToSign.add(delegate);
+      } else if (isSigned(delegate.getSignature())) {
+        signedByOthers = true;
+      }
+    }
+    if (!signTopLevel && delegatesToSign.isEmpty()) {
+      throw new IllegalArgumentException(
+          "the authorization entry has no credential node for address " + forAddress);
+    }
+
+    // The entry stores a single expiration, which every signature commits to, so changing it
+    // would silently invalidate the signatures of the other nodes.
+    Uint32 expiration = new Uint32(new XdrUnsignedInteger(validUntilLedgerSeq));
+    Uint32 storedExpiration = addressCredentials.getSignatureExpirationLedger();
+    if (signedByOthers && !expiration.equals(storedExpiration)) {
+      throw new IllegalArgumentException(
+          "the authorization entry already carries a signature that commits to validUntilLedgerSeq "
+              + storedExpiration.getUint32().getNumber()
+              + ", signing with "
+              + validUntilLedgerSeq
+              + " would invalidate it");
+    }
+
     // Set the expiration before building the preimage, so the hash that gets signed commits to
     // the same expiration ledger stored in the credentials. Otherwise the network reconstructs
     // the preimage from the (updated) credentials and the signature no longer matches.
-    addressCredentials.setSignatureExpirationLedger(
-        new Uint32(new XdrUnsignedInteger(validUntilLedgerSeq)));
+    addressCredentials.setSignatureExpirationLedger(expiration);
 
     HashIDPreimage preimage = buildAuthorizationEntryPreimage(clone, validUntilLedgerSeq, network);
 
@@ -346,19 +383,11 @@ public class Auth {
       throw new IllegalArgumentException("signer returned a null signature");
     }
 
-    // CAP-71-01: the signature payload is shared across the top-level address and every
-    // (possibly nested) delegate, so this signer's signature is written to whichever credential
-    // node(s) carry `forAddress`. When no `forAddress` is given the signature goes to the
-    // top-level credentials.
-    if (forAddress == null) {
+    if (signTopLevel) {
       addressCredentials.setSignature(signatureScVal);
-    } else {
-      SCAddress forScAddress = toAuthScAddress(forAddress);
-      int filled = fillMatchingSignatureNodes(clone.getCredentials(), forScAddress, signatureScVal);
-      if (filled == 0) {
-        throw new IllegalArgumentException(
-            "the authorization entry has no credential node for address " + forAddress);
-      }
+    }
+    for (SorobanDelegateSignature delegate : delegatesToSign) {
+      delegate.setSignature(signatureScVal);
     }
     return clone;
   }
@@ -846,42 +875,27 @@ public class Auth {
     return nodes;
   }
 
-  /**
-   * Writes {@code signature} to every credential node whose address equals {@code forAddress}: the
-   * top-level address credentials and, for the delegates variant, each (possibly nested) {@link
-   * SorobanDelegateSignature}. Returns the number of nodes filled.
-   */
-  private static int fillMatchingSignatureNodes(
-      SorobanCredentials credentials, SCAddress forAddress, SCVal signature) {
-    int filled = 0;
-    SorobanAddressCredentials addressCredentials = getAddressCredentials(credentials);
-    if (addressCredentials != null && addressCredentials.getAddress().equals(forAddress)) {
-      addressCredentials.setSignature(signature);
-      filled++;
-    }
+  /** Returns every delegate of {@code credentials}, including the nested ones. */
+  private static List<SorobanDelegateSignature> getAllDelegates(SorobanCredentials credentials) {
+    List<SorobanDelegateSignature> delegates = new ArrayList<>();
     if (credentials.getDiscriminant()
         == SorobanCredentialsType.SOROBAN_CREDENTIALS_ADDRESS_WITH_DELEGATES) {
-      for (SorobanDelegateSignature delegate :
-          credentials.getAddressWithDelegates().getDelegates()) {
-        filled += fillMatchingDelegateNodes(delegate, forAddress, signature);
-      }
+      addDelegates(credentials.getAddressWithDelegates().getDelegates(), delegates);
     }
-    return filled;
+    return delegates;
   }
 
-  private static int fillMatchingDelegateNodes(
-      SorobanDelegateSignature node, SCAddress forAddress, SCVal signature) {
-    int filled = 0;
-    if (node.getAddress().equals(forAddress)) {
-      node.setSignature(signature);
-      filled++;
+  private static void addDelegates(
+      SorobanDelegateSignature[] nodes, List<SorobanDelegateSignature> delegates) {
+    for (SorobanDelegateSignature node : nodes) {
+      delegates.add(node);
+      addDelegates(node.getNestedDelegates(), delegates);
     }
-    if (node.getNestedDelegates() != null) {
-      for (SorobanDelegateSignature nested : node.getNestedDelegates()) {
-        filled += fillMatchingDelegateNodes(nested, forAddress, signature);
-      }
-    }
-    return filled;
+  }
+
+  /** Returns whether {@code signature} is more than the {@code SCV_VOID} placeholder. */
+  private static boolean isSigned(SCVal signature) {
+    return signature.getDiscriminant() != SCValType.SCV_VOID;
   }
 
   private static final String AUTHORIZATION_ADDRESS_ERROR =
