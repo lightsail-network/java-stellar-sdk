@@ -34,11 +34,11 @@ public class Account implements TransactionBuilderAccount {
 
   @Override
   public Long getIncrementedSequenceNumber() {
-    return sequenceNumber + 1;
+    return Math.addExact(sequenceNumber, 1L);
   }
 
   /** Increments sequence number in this object by one. */
   public void incrementSequenceNumber() {
-    sequenceNumber++;
+    sequenceNumber = getIncrementedSequenceNumber();
   }
 }

@@ -15,6 +15,7 @@ import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.LinkedList;
 import org.junit.Test;
+import org.stellar.sdk.operations.BumpSequenceOperation;
 import org.stellar.sdk.xdr.Duration;
 import org.stellar.sdk.xdr.Int64;
 import org.stellar.sdk.xdr.PreconditionType;
@@ -349,5 +350,29 @@ public class TransactionPreconditionsTest {
     assertNotEquals(none, defaultV2NoTimeBounds);
     assertEquals(
         defaultV2NoTimeBounds, TransactionPreconditions.fromXdr(defaultV2NoTimeBounds.toXdr()));
+  }
+
+  @Test
+  public void testDecodingKeepsLargeMinSeqLedgerGap() {
+    KeyPair keyPair = KeyPair.random();
+    for (long gap : new long[] {(1L << 31) - 1, 1L << 31, XdrUnsignedInteger.MAX_VALUE}) {
+      Transaction transaction =
+          new TransactionBuilder(new Account(keyPair.getAccountId(), 1L), Network.TESTNET)
+              .setBaseFee(100)
+              .addPreconditions(
+                  TransactionPreconditions.builder()
+                      .minSeqLedgerGap(gap)
+                      .timeBounds(new TimeBounds(0, 0))
+                      .build())
+              .addOperation(BumpSequenceOperation.builder().bumpTo(5L).build())
+              .build();
+
+      Transaction decoded =
+          (Transaction)
+              Transaction.fromEnvelopeXdr(transaction.toEnvelopeXdrBase64(), Network.TESTNET);
+
+      assertEquals(gap, decoded.getPreconditions().getMinSeqLedgerGap());
+      assertEquals(transaction.hashHex(), decoded.hashHex());
+    }
   }
 }

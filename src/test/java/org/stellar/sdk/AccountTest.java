@@ -1,6 +1,7 @@
 package org.stellar.sdk;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
 import org.junit.Test;
@@ -50,5 +51,13 @@ public class AccountTest {
     assertEquals(account.getKeyPair().getAccountId(), keypair.getAccountId());
     assertEquals(account.getAccountId(), keypair.getAccountId());
     assertEquals(account.getSequenceNumber(), Long.valueOf(100L));
+  }
+
+  @Test
+  public void testSequenceNumberDoesNotWrap() {
+    Account account = new Account(KeyPair.random().getAccountId(), Long.MAX_VALUE);
+    assertThrows(ArithmeticException.class, account::getIncrementedSequenceNumber);
+    assertThrows(ArithmeticException.class, account::incrementSequenceNumber);
+    assertEquals(Long.valueOf(Long.MAX_VALUE), account.getSequenceNumber());
   }
 }

@@ -213,8 +213,7 @@ public class TransactionPreconditions {
         builder.minSeqNumber(preconditions.getV2().getMinSeqNum().getSequenceNumber().getInt64());
       }
       if (preconditions.getV2().getMinSeqLedgerGap() != null) {
-        builder.minSeqLedgerGap(
-            preconditions.getV2().getMinSeqLedgerGap().getUint32().getNumber().intValue());
+        builder.minSeqLedgerGap(preconditions.getV2().getMinSeqLedgerGap().getUint32().getNumber());
       }
     } else if (preconditions.getDiscriminant().equals(PreconditionType.PRECOND_TIME)) {
       if (preconditions.getTimeBounds() != null) {
