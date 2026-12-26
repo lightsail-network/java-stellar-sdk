@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -29,6 +30,8 @@ import org.stellar.sdk.requests.sorobanrpc.SorobanRpcRequest;
 import org.stellar.sdk.scval.Scv;
 import org.stellar.sdk.xdr.Int64;
 import org.stellar.sdk.xdr.InvokeContractArgs;
+import org.stellar.sdk.xdr.SCMap;
+import org.stellar.sdk.xdr.SCMapEntry;
 import org.stellar.sdk.xdr.SCSymbol;
 import org.stellar.sdk.xdr.SCVal;
 import org.stellar.sdk.xdr.SCValType;
@@ -1593,5 +1596,30 @@ public class Sep45ChallengeTest {
     } catch (IOException e) {
       throw new IllegalArgumentException("Failed to encode authorization entries", e);
     }
+  }
+
+  @Test
+  public void testReadChallengeRejectsDuplicateArgument() {
+    SorobanAuthorizedInvocation invocation = buildValidInvocation(false);
+    InvokeContractArgs contractFn = invocation.getFunction().getContractFn();
+    SCMapEntry[] valid = contractFn.getArgs()[0].getMap().getSCMap();
+    SCMapEntry[] duplicated = Arrays.copyOf(valid, valid.length + 1);
+    duplicated[valid.length] =
+        SCMapEntry.builder().key(Scv.toSymbol("nonce")).val(Scv.toString("other")).build();
+    contractFn.setArgs(
+        new SCVal[] {
+          SCVal.builder().discriminant(SCValType.SCV_MAP).map(new SCMap(duplicated)).build()
+        });
+    String xdr =
+        authorizationEntriesToXdr(
+            Arrays.asList(
+                buildAuthorizationEntry(CLIENT_CONTRACT, invocation),
+                buildAuthorizationEntry(SERVER_ACCOUNT, invocation)));
+
+    assertThrows(
+        InvalidSep45ChallengeException.class,
+        () ->
+            Sep45Challenge.readChallengeAuthorizationEntries(
+                xdr, SERVER_ACCOUNT, WEB_AUTH_CONTRACT, HOME_DOMAIN, WEB_AUTH_DOMAIN));
   }
 }
