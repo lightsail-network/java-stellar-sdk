@@ -106,12 +106,12 @@ public class AccountResponse extends Response implements org.stellar.sdk.Transac
 
   @Override
   public Long getIncrementedSequenceNumber() {
-    return sequenceNumber + 1;
+    return Math.addExact(sequenceNumber, 1L);
   }
 
   @Override
   public void incrementSequenceNumber() {
-    sequenceNumber++;
+    sequenceNumber = getIncrementedSequenceNumber();
   }
 
   /** Represents account thresholds. */

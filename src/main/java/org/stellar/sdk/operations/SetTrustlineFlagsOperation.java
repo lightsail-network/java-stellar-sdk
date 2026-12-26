@@ -47,15 +47,16 @@ public class SetTrustlineFlagsOperation extends Operation {
    *
    * @param op {@link SetTrustLineFlagsOp} XDR object
    * @return {@link SetTrustlineFlagsOperation} object
+   * @throws IllegalArgumentException if the operation has a flag that is not in {@link
+   *     TrustLineFlags}
    */
   public static SetTrustlineFlagsOperation fromXdr(SetTrustLineFlagsOp op) {
     String trustor =
         StrKey.encodeEd25519PublicKey(op.getTrustor().getAccountID().getEd25519().getUint256());
     AssetTypeCreditAlphaNum asset = Util.assertNonNativeAsset(Asset.fromXdr(op.getAsset()));
     EnumSet<TrustLineFlags> clearFlags =
-        flagSetFromInt(op.getClearFlags().getUint32().getNumber().intValue());
-    EnumSet<TrustLineFlags> setFlags =
-        flagSetFromInt(op.getSetFlags().getUint32().getNumber().intValue());
+        flagSetFromUint32(op.getClearFlags().getUint32().getNumber());
+    EnumSet<TrustLineFlags> setFlags = flagSetFromUint32(op.getSetFlags().getUint32().getNumber());
     return new SetTrustlineFlagsOperation(trustor, asset, setFlags, clearFlags);
   }
 
@@ -75,12 +76,17 @@ public class SetTrustlineFlagsOperation extends Operation {
     return body;
   }
 
-  private static EnumSet<TrustLineFlags> flagSetFromInt(int x) {
+  private static EnumSet<TrustLineFlags> flagSetFromUint32(long flags) {
     EnumSet<TrustLineFlags> set = EnumSet.noneOf(TrustLineFlags.class);
+    long unknown = flags;
     for (TrustLineFlags flag : TrustLineFlags.values()) {
-      if ((flag.getValue() & x) != 0) {
+      if ((flag.getValue() & flags) != 0) {
         set.add(flag);
+        unknown &= ~flag.getValue();
       }
+    }
+    if (unknown != 0) {
+      throw new IllegalArgumentException("unknown trustline flags: " + unknown);
     }
     return set;
   }

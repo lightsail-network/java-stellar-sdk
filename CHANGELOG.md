@@ -8,6 +8,10 @@
 - fix: `Price` requires a numerator and a denominator greater than 0, as the network does, and `Price.fromString` throws `IllegalArgumentException` for a price that a 32-bit fraction can't represent, instead of returning one such as `1/0` or `0/1`. Decoding an operation with an invalid price throws as well. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
 - fix: `Price.toString` no longer uses scientific notation for prices below 0.000001. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
 - fix: `Auth.authorizeEntry` throws `IllegalArgumentException` when `validUntilLedgerSeq` differs from the value that a signature on another credential node of the entry commits to, instead of silently invalidating that signature. A `forAddress` that matches no credential node is now rejected before the signer is called. ([#840](https://github.com/lightsail-network/java-stellar-sdk/issues/840))
+- fix: `TransactionPreconditions.fromXdr` reads a `minSeqLedgerGap` of 2^31 or more correctly. It used to become negative, so the decoded transaction couldn't be hashed, signed or encoded again. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
+- fix: `Predicate.AbsBefore` and `Predicate.RelBefore` throw `IllegalArgumentException` for a time greater than 2^63 - 1, instead of encoding it as a negative time, which the network rejects. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
+- fix: `SetTrustlineFlagsOperation.fromXdr` throws `IllegalArgumentException` for unknown flags, instead of dropping them. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
+- fix: `Account` and `AccountResponse` throw `ArithmeticException` when the sequence number would exceed `Long.MAX_VALUE`, instead of continuing with a negative one. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
 
 ## 6.1.0
 
