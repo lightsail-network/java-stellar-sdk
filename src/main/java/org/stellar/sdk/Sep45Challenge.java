@@ -437,7 +437,12 @@ public class Sep45Challenge {
       throw new InvalidSep45ChallengeException("Expected Map argument in contract function call");
     }
 
-    LinkedHashMap<SCVal, SCVal> argsMap = Scv.fromMap(argsVal);
+    LinkedHashMap<SCVal, SCVal> argsMap;
+    try {
+      argsMap = Scv.fromMap(argsVal);
+    } catch (IllegalArgumentException e) {
+      throw new InvalidSep45ChallengeException("Invalid Map argument in contract function call", e);
+    }
 
     String account = null;
     String homeDomain = null;

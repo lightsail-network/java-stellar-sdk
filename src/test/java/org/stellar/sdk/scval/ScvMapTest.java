@@ -2,6 +2,7 @@ package org.stellar.sdk.scval;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.util.HashMap;
@@ -118,5 +119,27 @@ public class ScvMapTest {
     assertEquals(Scv.toUint32(1), entries[0].getKey());
     assertEquals(Scv.toUint32(2), entries[1].getKey());
     assertEquals(Scv.toUint32(3), entries[2].getKey());
+  }
+
+  @Test
+  public void testFromMapRejectsDuplicateKeys() {
+    SCMapEntry first = SCMapEntry.builder().key(Scv.toSymbol("a")).val(Scv.toUint32(10)).build();
+    SCMapEntry second = SCMapEntry.builder().key(Scv.toSymbol("a")).val(Scv.toUint32(20)).build();
+    SCVal scVal =
+        SCVal.builder()
+            .discriminant(SCValType.SCV_MAP)
+            .map(new SCMap(new SCMapEntry[] {first, second}))
+            .build();
+
+    assertThrows(IllegalArgumentException.class, () -> Scv.fromMap(scVal));
+  }
+
+  @Test
+  public void testFromMapKeepsKeysOfDifferentTypes() {
+    Map<SCVal, SCVal> value = new HashMap<>();
+    value.put(Scv.toString("1"), Scv.toUint32(10));
+    value.put(Scv.toSymbol("1"), Scv.toUint32(20));
+
+    assertEquals(value, Scv.fromMap(Scv.toMap(value)));
   }
 }

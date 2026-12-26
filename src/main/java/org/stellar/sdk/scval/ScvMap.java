@@ -33,6 +33,9 @@ class ScvMap {
 
     LinkedHashMap<SCVal, SCVal> map = new LinkedHashMap<>();
     for (SCMapEntry entry : scVal.getMap().getSCMap()) {
+      if (map.containsKey(entry.getKey())) {
+        throw new IllegalArgumentException("duplicate key in SCV_MAP: " + entry.getKey());
+      }
       map.put(entry.getKey(), entry.getVal());
     }
     return map;
