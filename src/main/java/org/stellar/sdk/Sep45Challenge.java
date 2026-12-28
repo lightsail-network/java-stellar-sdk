@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
@@ -21,6 +22,7 @@ import org.stellar.sdk.scval.Scv;
 import org.stellar.sdk.xdr.HostFunction;
 import org.stellar.sdk.xdr.HostFunctionType;
 import org.stellar.sdk.xdr.InvokeContractArgs;
+import org.stellar.sdk.xdr.SCMapEntry;
 import org.stellar.sdk.xdr.SCVal;
 import org.stellar.sdk.xdr.SCValType;
 import org.stellar.sdk.xdr.SorobanAddressCredentials;
@@ -437,8 +439,6 @@ public class Sep45Challenge {
       throw new InvalidSep45ChallengeException("Expected Map argument in contract function call");
     }
 
-    LinkedHashMap<SCVal, SCVal> argsMap = Scv.fromMap(argsVal);
-
     String account = null;
     String homeDomain = null;
     String nonce = null;
@@ -447,15 +447,19 @@ public class Sep45Challenge {
     String clientDomain = null;
     String clientDomainAccount = null;
 
-    for (java.util.Map.Entry<SCVal, SCVal> entry : argsMap.entrySet()) {
+    Set<String> keys = new HashSet<>();
+    for (SCMapEntry entry : argsVal.getMap().getSCMap()) {
       SCVal keyVal = entry.getKey();
-      SCVal valueVal = entry.getValue();
+      SCVal valueVal = entry.getVal();
 
       if (keyVal.getDiscriminant() != SCValType.SCV_SYMBOL) {
         throw new InvalidSep45ChallengeException("Argument key must be a symbol");
       }
 
       String key = Scv.fromSymbol(keyVal);
+      if (!keys.add(key)) {
+        throw new InvalidSep45ChallengeException("Duplicate argument: " + key);
+      }
 
       switch (key) {
         case "account":

@@ -3,6 +3,8 @@
 ## Pending
 
 ### Update
+- fix: `Scv.fromMap` throws `IllegalArgumentException` when a key repeats, instead of silently keeping only the last of its entries. ([#838](https://github.com/lightsail-network/java-stellar-sdk/issues/838))
+- fix: `Sep45Challenge.readChallengeAuthorizationEntries`, and so `verifyChallengeAuthorizationEntries`, throw `InvalidSep45ChallengeException` for a challenge that repeats an argument, instead of using its last value. ([#838](https://github.com/lightsail-network/java-stellar-sdk/issues/838))
 - fix: operations throw `IllegalArgumentException` when they are created with an amount whose absolute value is greater than 2^256 - 1.
 - fix: `PathPaymentStrictReceiveOperation` and the constructors of `LiquidityPoolDepositOperation` and `LiquidityPoolWithdrawOperation` handle amounts like the other operations. An amount with more than 7 decimal places is rejected when the operation is created, and the amounts get a scale of 7, so the operation equals the one decoded from its XDR.
 - fix: `Price` requires a numerator and a denominator greater than 0, as the network does, and `Price.fromString` throws `IllegalArgumentException` for a price that a 32-bit fraction can't represent, instead of returning one such as `1/0` or `0/1`. Decoding an operation with an invalid price throws as well. ([#839](https://github.com/lightsail-network/java-stellar-sdk/issues/839))
