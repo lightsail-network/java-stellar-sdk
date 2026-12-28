@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import lombok.NonNull;
@@ -392,6 +393,17 @@ public class StrKey {
     }
   }
 
+  static VersionByte decodeVersionByte(String data) {
+    byte[] dataBytes = data.getBytes(StandardCharsets.UTF_8);
+    byte[] decoded = base32decode(dataBytes);
+    byte decodedVersionByte = decoded[0];
+    Optional<VersionByte> versionByteOptional = VersionByte.findByValue(decodedVersionByte);
+    if (!versionByteOptional.isPresent()) {
+      throw new IllegalArgumentException("Version byte is invalid");
+    }
+    return versionByteOptional.get();
+  }
+
   static char[] encodeCheck(VersionByte versionByte, byte[] data) {
     checkData(versionByte, data);
 
@@ -545,11 +557,11 @@ public class StrKey {
     byte[] lengthBytes = Arrays.copyOfRange(data, 32, 36);
     int payloadLength = ByteBuffer.wrap(lengthBytes).getInt();
 
-    // Validate payload length: must be between 1 and 64 bytes. The value is part of the data, so
-    // the message leaves it out.
+    // Validate payload length: must be between 1 and 64 bytes
     if (payloadLength < 1 || payloadLength > 64) {
       throw new IllegalArgumentException(
-          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64");
+          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64, got "
+              + payloadLength);
     }
 
     int padding = (4 - payloadLength % 4) % 4;

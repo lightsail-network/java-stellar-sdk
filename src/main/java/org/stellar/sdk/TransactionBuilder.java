@@ -487,7 +487,8 @@ public class TransactionBuilder {
       @Nullable String source) {
     // Only contracts hold SAC balances in contract data; an account's balance is its trustline.
     if (!StrKey.isValidContract(balanceOwner)) {
-      throw new IllegalArgumentException("balanceOwner is not a valid contract address");
+      throw new IllegalArgumentException(
+          "balanceOwner is not a valid contract address: " + balanceOwner);
     }
     String contractId = asset.getContractId(this.network);
     LedgerKey balanceLedgerKey =

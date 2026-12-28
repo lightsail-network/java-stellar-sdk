@@ -34,7 +34,7 @@ public abstract class Asset implements Comparable<Asset> {
     }
     String[] parts = canonicalForm.split(":");
     if (parts.length != 2) {
-      throw new IllegalArgumentException("invalid asset, expected \"native\" or \"CODE:ISSUER\"");
+      throw new IllegalArgumentException("invalid asset " + canonicalForm);
     }
     return create(null, parts[0], parts[1]);
   }

@@ -127,8 +127,7 @@ public class SignerKey {
     } else if (StrKey.isValidSignedPayload(encodedSignerKey)) {
       return fromEd25519SignedPayload(encodedSignerKey);
     } else {
-      throw new IllegalArgumentException(
-          "Invalid encoded signer key, expected a G..., T..., X..., or P... strkey");
+      throw new IllegalArgumentException("Invalid encoded signer key: " + encodedSignerKey);
     }
   }
 

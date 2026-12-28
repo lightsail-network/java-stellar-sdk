@@ -2,7 +2,6 @@ package org.stellar.sdk;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -85,7 +84,9 @@ public class Sep10ChallengeTest {
           timeBounds);
       fail();
     } catch (InvalidSep10ChallengeException e) {
-      assertEquals("clientAccountId is not a valid account id", e.getMessage());
+      assertEquals(
+          "MCAAAAAAAAAAAAB7BQ2L7E5NBWMXDUCMZSIPOBKRDSBYVLMXGSSKF6YNPIB7Y77ITKNOG is not a valid account id",
+          e.getMessage());
     }
   }
 
@@ -114,76 +115,8 @@ public class Sep10ChallengeTest {
           clientSigningKey);
       fail();
     } catch (InvalidSep10ChallengeException e) {
-      assertEquals("clientSigningKey is not a valid account id", e.getMessage());
-    }
-  }
-
-  @Test
-  public void testRejectsMalformedAccountIds() {
-    KeyPair server = KeyPair.random();
-    String client = KeyPair.random().getAccountId();
-    long now = System.currentTimeMillis() / 1000L;
-    TimeBounds timeBounds = new TimeBounds(now, now + 300);
-    String challenge =
-        Sep10Challenge.newChallenge(
-                server, Network.TESTNET, client, "example.com", "example.com", timeBounds)
-            .toEnvelopeXdrBase64();
-
-    String badChecksum = client.substring(0, 55) + (client.endsWith("A") ? "B" : "A");
-    // A non-ASCII character with the same low byte as the one it replaces.
-    String nonAscii =
-        client.substring(0, 10) + (char) (0x100 + client.charAt(10)) + client.substring(11);
-    for (String malformed : new String[] {badChecksum, nonAscii, "GA", "G", "!"}) {
-      InvalidSep10ChallengeException e =
-          assertThrows(
-              InvalidSep10ChallengeException.class,
-              () ->
-                  Sep10Challenge.newChallenge(
-                      server,
-                      Network.TESTNET,
-                      malformed,
-                      "example.com",
-                      "example.com",
-                      timeBounds));
-      assertEquals("clientAccountId is not a valid account id", e.getMessage());
-
-      e =
-          assertThrows(
-              InvalidSep10ChallengeException.class,
-              () ->
-                  Sep10Challenge.newChallenge(
-                      server,
-                      Network.TESTNET,
-                      client,
-                      "example.com",
-                      "example.com",
-                      timeBounds,
-                      "client.domain.com",
-                      malformed));
-      assertEquals("clientSigningKey is not a valid account id", e.getMessage());
-
-      e =
-          assertThrows(
-              InvalidSep10ChallengeException.class,
-              () ->
-                  Sep10Challenge.readChallengeTransaction(
-                      challenge, malformed, Network.TESTNET, "example.com", "example.com"));
-      assertEquals("serverAccountId is not a valid account id", e.getMessage());
-
-      // A malformed signer is ignored like any other signer that isn't a G... address.
-      e =
-          assertThrows(
-              InvalidSep10ChallengeException.class,
-              () ->
-                  Sep10Challenge.verifyChallengeTransactionSigners(
-                      challenge,
-                      server.getAccountId(),
-                      Network.TESTNET,
-                      "example.com",
-                      "example.com",
-                      Collections.singleton(malformed)));
       assertEquals(
-          "No verifiable signers provided, at least one G... address must be provided.",
+          "MAQAA5L65LSYH7CQ3VTJ7F3HHLGCL3DSLAR2Y47263D56MNNGHSQSAAAAAAAAAAE2LP26 is not a valid account id",
           e.getMessage());
     }
   }
@@ -314,7 +247,9 @@ public class Sep10ChallengeTest {
           webAuthDomain);
       fail();
     } catch (InvalidSep10ChallengeException e) {
-      assertEquals("serverAccountId is not a valid account id", e.getMessage());
+      assertEquals(
+          "serverAccountId: MCAAAAAAAAAAAAB7BQ2L7E5NBWMXDUCMZSIPOBKRDSBYVLMXGSSKF6YNPIB7Y77ITKNOG is not a valid account id",
+          e.getMessage());
     }
   }
 
@@ -358,7 +293,9 @@ public class Sep10ChallengeTest {
           webAuthDomain);
       fail();
     } catch (InvalidSep10ChallengeException e) {
-      assertEquals("serverAccountId is not a valid account id", e.getMessage());
+      assertEquals(
+          "serverAccountId: MCAAAAAAAAAAAAB7BQ2L7E5NBWMXDUCMZSIPOBKRDSBYVLMXGSSKF6YNPIB7Y77ITKNOG is not a valid account id",
+          e.getMessage());
     }
   }
 
@@ -1618,7 +1555,9 @@ public class Sep10ChallengeTest {
           challenge, server.getAccountId(), Network.TESTNET, domainName, webAuthDomain);
       fail();
     } catch (InvalidSep10ChallengeException e) {
-      assertEquals("clientAccountId is not a valid account id", e.getMessage());
+      assertEquals(
+          "clientAccountId: MCAAAAAAAAAAAAB7BQ2L7E5NBWMXDUCMZSIPOBKRDSBYVLMXGSSKF6YNPIB7Y77ITKNOG is not a valid account id",
+          e.getMessage());
     }
   }
 

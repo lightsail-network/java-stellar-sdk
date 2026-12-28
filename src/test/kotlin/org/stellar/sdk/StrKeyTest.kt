@@ -332,7 +332,7 @@ class StrKeyTest :
         val encoded = "PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC2CW"
         shouldThrow<IllegalArgumentException> { StrKey.decodeSignedPayload(encoded) }
           .message shouldBe
-          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64"
+          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64, got 0"
       }
 
       test("decode with payload length > 64 should fail") {
@@ -341,7 +341,7 @@ class StrKeyTest :
           "PAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADCZM"
         shouldThrow<IllegalArgumentException> { StrKey.decodeSignedPayload(encoded) }
           .message shouldBe
-          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64"
+          "Invalid Ed25519 Signed Payload Key, payload length must be between 1 and 64, got 65"
       }
 
       test("decode with non-zero padding should fail") {
@@ -418,6 +418,41 @@ class StrKeyTest :
         shouldThrow<IllegalArgumentException> { StrKey.decodeClaimableBalance(key) }
         shouldThrow<IllegalArgumentException> { StrKey.decodeMuxedContract(key) }
       }
+    }
+
+    test("decode version byte") {
+      StrKey.decodeVersionByte("GDW6AUTBXTOC7FIKUO5BOO3OGLK4SF7ZPOBLMQHMZDI45J2Z6VXRB5NR") shouldBe
+        StrKey.VersionByte.ACCOUNT_ID
+      StrKey.decodeVersionByte(
+        "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAAJLK"
+      ) shouldBe StrKey.VersionByte.MED25519_PUBLIC_KEY
+      StrKey.decodeVersionByte("SDJHRQF4GCMIIKAAAQ6IHY42X73FQFLHUULAPSKKD4DFDM7UXWWCRHBE") shouldBe
+        StrKey.VersionByte.SEED
+      StrKey.decodeVersionByte("TAQCSRX2RIDJNHFIFHWD63X7D7D6TRT5Y2S6E3TEMXTG5W3OECHZ2OG4") shouldBe
+        StrKey.VersionByte.PRE_AUTH_TX
+      StrKey.decodeVersionByte("XDRPF6NZRR7EEVO7ESIWUDXHAOMM2QSKIQQBJK6I2FB7YKDZES5UCLWD") shouldBe
+        StrKey.VersionByte.SHA256_HASH
+      StrKey.decodeVersionByte(
+        "PDPYP7E6NEYZSVOTV6M23OFM2XRIMPDUJABHGHHH2Y67X7JL25GW6AAAAAAAAAAAAAAJEVA"
+      ) shouldBe StrKey.VersionByte.SIGNED_PAYLOAD
+      StrKey.decodeVersionByte("CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA") shouldBe
+        StrKey.VersionByte.CONTRACT
+      StrKey.decodeVersionByte("LA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUPJN") shouldBe
+        StrKey.VersionByte.LIQUIDITY_POOL
+      StrKey.decodeVersionByte(
+        "BAAD6DBUX6J22DMZOHIEZTEQ64CVCHEDRKWZONFEUL5Q26QD7R76RGR4TU"
+      ) shouldBe StrKey.VersionByte.CLAIMABLE_BALANCE
+      StrKey.decodeVersionByte(
+        "WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWC"
+      ) shouldBe StrKey.VersionByte.MUXED_CONTRACT
+    }
+
+    test("decode version byte throws exception for invalid input") {
+      val exception =
+        shouldThrow<IllegalArgumentException> {
+          StrKey.decodeVersionByte("INVALIDBXTOC7FIKUO5BOO3OGLK4SF7ZPOBLMQHMZDI45J2Z6INVALID")
+        }
+      exception.message shouldBe "Version byte is invalid"
     }
 
     test("decoding rejects non-ASCII characters") {
