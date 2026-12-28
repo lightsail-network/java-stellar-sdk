@@ -123,15 +123,21 @@ public class ScvMapTest {
 
   @Test
   public void testFromMapRejectsDuplicateKeys() {
-    SCMapEntry first = SCMapEntry.builder().key(Scv.toSymbol("a")).val(Scv.toUint32(10)).build();
-    SCMapEntry second = SCMapEntry.builder().key(Scv.toSymbol("a")).val(Scv.toUint32(20)).build();
     SCVal scVal =
         SCVal.builder()
             .discriminant(SCValType.SCV_MAP)
-            .map(new SCMap(new SCMapEntry[] {first, second}))
+            .map(
+                new SCMap(
+                    new SCMapEntry[] {
+                      SCMapEntry.builder().key(Scv.toSymbol("a")).val(Scv.toUint32(10)).build(),
+                      SCMapEntry.builder().key(Scv.toSymbol("b")).val(Scv.toUint32(20)).build(),
+                      SCMapEntry.builder().key(Scv.toSymbol("a")).val(Scv.toUint32(30)).build(),
+                    }))
             .build();
 
-    assertThrows(IllegalArgumentException.class, () -> Scv.fromMap(scVal));
+    IllegalArgumentException e =
+        assertThrows(IllegalArgumentException.class, () -> Scv.fromMap(scVal));
+    assertEquals("duplicate keys in SCV_MAP, entries: 3, distinct keys: 2", e.getMessage());
   }
 
   @Test

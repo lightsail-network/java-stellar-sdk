@@ -217,6 +217,31 @@ public class Sep45ChallengeTest {
   }
 
   @Test
+  public void testReadChallengeRejectsDuplicateArgument() {
+    // The valid arguments and a second nonce, which Scv.toMap can't produce.
+    SorobanAuthorizedInvocation invocation = buildValidInvocation(false);
+    SCMap args = invocation.getFunction().getContractFn().getArgs()[0].getMap();
+    SCMapEntry[] entries = Arrays.copyOf(args.getSCMap(), args.getSCMap().length + 1);
+    entries[entries.length - 1] =
+        SCMapEntry.builder().key(Scv.toSymbol("nonce")).val(Scv.toString("other")).build();
+    args.setSCMap(entries);
+
+    String xdr =
+        authorizationEntriesToXdr(
+            Arrays.asList(
+                buildAuthorizationEntry(CLIENT_CONTRACT, invocation),
+                buildAuthorizationEntry(SERVER_ACCOUNT, invocation)));
+
+    InvalidSep45ChallengeException e =
+        assertThrows(
+            InvalidSep45ChallengeException.class,
+            () ->
+                Sep45Challenge.readChallengeAuthorizationEntries(
+                    xdr, SERVER_ACCOUNT, WEB_AUTH_CONTRACT, HOME_DOMAIN, WEB_AUTH_DOMAIN));
+    assertEquals("Duplicate argument: nonce", e.getMessage());
+  }
+
+  @Test
   public void testReadChallengeSuccessWithClientDomain() {
     List<SorobanAuthorizationEntry> entries = buildValidEntries(true);
     String xdr = authorizationEntriesToXdr(entries);
@@ -1596,30 +1621,5 @@ public class Sep45ChallengeTest {
     } catch (IOException e) {
       throw new IllegalArgumentException("Failed to encode authorization entries", e);
     }
-  }
-
-  @Test
-  public void testReadChallengeRejectsDuplicateArgument() {
-    SorobanAuthorizedInvocation invocation = buildValidInvocation(false);
-    InvokeContractArgs contractFn = invocation.getFunction().getContractFn();
-    SCMapEntry[] valid = contractFn.getArgs()[0].getMap().getSCMap();
-    SCMapEntry[] duplicated = Arrays.copyOf(valid, valid.length + 1);
-    duplicated[valid.length] =
-        SCMapEntry.builder().key(Scv.toSymbol("nonce")).val(Scv.toString("other")).build();
-    contractFn.setArgs(
-        new SCVal[] {
-          SCVal.builder().discriminant(SCValType.SCV_MAP).map(new SCMap(duplicated)).build()
-        });
-    String xdr =
-        authorizationEntriesToXdr(
-            Arrays.asList(
-                buildAuthorizationEntry(CLIENT_CONTRACT, invocation),
-                buildAuthorizationEntry(SERVER_ACCOUNT, invocation)));
-
-    assertThrows(
-        InvalidSep45ChallengeException.class,
-        () ->
-            Sep45Challenge.readChallengeAuthorizationEntries(
-                xdr, SERVER_ACCOUNT, WEB_AUTH_CONTRACT, HOME_DOMAIN, WEB_AUTH_DOMAIN));
   }
 }
