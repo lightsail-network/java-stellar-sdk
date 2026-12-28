@@ -45,9 +45,9 @@ public class LiquidityPoolWithdrawOperation extends Operation {
       @NonNull BigDecimal minAmountB,
       @NonNull BigDecimal amount) {
     this.liquidityPoolId = new LiquidityPool(assetA, assetB).getLiquidityPoolId();
-    this.amount = amount;
-    this.minAmountA = minAmountA;
-    this.minAmountB = minAmountB;
+    this.amount = Operation.formatAmountScale(amount);
+    this.minAmountA = Operation.formatAmountScale(minAmountA);
+    this.minAmountB = Operation.formatAmountScale(minAmountB);
   }
 
   /**

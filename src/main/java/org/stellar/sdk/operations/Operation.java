@@ -2,6 +2,7 @@ package org.stellar.sdk.operations;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -22,6 +23,11 @@ public abstract class Operation {
 
   private static final BigDecimal ONE = new BigDecimal(10).pow(7);
 
+  // 2^256 - 1, the largest integer on Stellar (a U256 in a contract). The amount of an operation is
+  // stored as an int64, which has a lower limit that toXdrAmount checks.
+  private static final BigDecimal MAX_VALUE =
+      new BigDecimal(BigInteger.ONE.shiftLeft(256).subtract(BigInteger.ONE));
+
   public static long toXdrAmount(@NonNull BigDecimal value) {
     // see
     // https://developers.stellar.org/docs/learn/fundamentals/stellar-data-structures/assets#amount-precision
@@ -33,7 +39,20 @@ public abstract class Operation {
     return BigDecimal.valueOf(value).divide(Operation.ONE).setScale(7, RoundingMode.UNNECESSARY);
   }
 
+  /**
+   * Checks an amount and gives it a scale of 7, the number of decimal places of an amount.
+   *
+   * @param value the amount
+   * @return the same amount with a scale of 7
+   * @throws IllegalArgumentException if the scale of the amount is greater than 7, or its absolute
+   *     value is greater than 2^256 - 1
+   */
   public static BigDecimal formatAmountScale(BigDecimal value) {
+    // This has to come before setScale, which writes out all the digits of a value like 1e1000.
+    if (value.abs().compareTo(MAX_VALUE) > 0) {
+      throw new IllegalArgumentException(
+          "The absolute value must be less than or equal to 2^256 - 1");
+    }
     int scale = value.scale();
     if (scale <= 7) {
       return value.setScale(7, RoundingMode.UNNECESSARY);

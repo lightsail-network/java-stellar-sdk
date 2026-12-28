@@ -31,9 +31,17 @@ class ScvMap {
               "invalid scVal type, expected %s, but got %s", TYPE, scVal.getDiscriminant()));
     }
 
+    SCMapEntry[] entries = scVal.getMap().getSCMap();
     LinkedHashMap<SCVal, SCVal> map = new LinkedHashMap<>();
-    for (SCMapEntry entry : scVal.getMap().getSCMap()) {
+    for (SCMapEntry entry : entries) {
       map.put(entry.getKey(), entry.getVal());
+    }
+    // A repeated key replaces its earlier entry, which leaves the map with fewer entries.
+    if (map.size() != entries.length) {
+      throw new IllegalArgumentException(
+          String.format(
+              "duplicate keys in SCV_MAP, entries: %s, distinct keys: %s",
+              entries.length, map.size()));
     }
     return map;
   }

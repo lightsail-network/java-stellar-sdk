@@ -50,8 +50,8 @@ public class LiquidityPoolDepositOperation extends Operation {
       @NonNull Price minPrice,
       @NonNull Price maxPrice) {
     this.liquidityPoolId = new LiquidityPool(assetA, assetB).getLiquidityPoolId();
-    this.maxAmountA = maxAmountA;
-    this.maxAmountB = maxAmountB;
+    this.maxAmountA = Operation.formatAmountScale(maxAmountA);
+    this.maxAmountB = Operation.formatAmountScale(maxAmountB);
     this.minPrice = minPrice;
     this.maxPrice = maxPrice;
   }

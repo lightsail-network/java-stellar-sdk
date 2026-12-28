@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -29,6 +30,8 @@ import org.stellar.sdk.requests.sorobanrpc.SorobanRpcRequest;
 import org.stellar.sdk.scval.Scv;
 import org.stellar.sdk.xdr.Int64;
 import org.stellar.sdk.xdr.InvokeContractArgs;
+import org.stellar.sdk.xdr.SCMap;
+import org.stellar.sdk.xdr.SCMapEntry;
 import org.stellar.sdk.xdr.SCSymbol;
 import org.stellar.sdk.xdr.SCVal;
 import org.stellar.sdk.xdr.SCValType;
@@ -211,6 +214,31 @@ public class Sep45ChallengeTest {
         assertEquals(input.getValue(), e.getMessage());
       }
     }
+  }
+
+  @Test
+  public void testReadChallengeRejectsDuplicateArgument() {
+    // The valid arguments and a second nonce, which Scv.toMap can't produce.
+    SorobanAuthorizedInvocation invocation = buildValidInvocation(false);
+    SCMap args = invocation.getFunction().getContractFn().getArgs()[0].getMap();
+    SCMapEntry[] entries = Arrays.copyOf(args.getSCMap(), args.getSCMap().length + 1);
+    entries[entries.length - 1] =
+        SCMapEntry.builder().key(Scv.toSymbol("nonce")).val(Scv.toString("other")).build();
+    args.setSCMap(entries);
+
+    String xdr =
+        authorizationEntriesToXdr(
+            Arrays.asList(
+                buildAuthorizationEntry(CLIENT_CONTRACT, invocation),
+                buildAuthorizationEntry(SERVER_ACCOUNT, invocation)));
+
+    InvalidSep45ChallengeException e =
+        assertThrows(
+            InvalidSep45ChallengeException.class,
+            () ->
+                Sep45Challenge.readChallengeAuthorizationEntries(
+                    xdr, SERVER_ACCOUNT, WEB_AUTH_CONTRACT, HOME_DOMAIN, WEB_AUTH_DOMAIN));
+    assertEquals("Duplicate argument: nonce", e.getMessage());
   }
 
   @Test

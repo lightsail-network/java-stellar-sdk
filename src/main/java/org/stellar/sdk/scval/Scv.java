@@ -346,6 +346,8 @@ public class Scv {
    *
    * @param scVal {@link SCVal} to convert
    * @return the map
+   * @throws IllegalArgumentException if {@code scVal} is not an {@link SCValType#SCV_MAP}, or if a
+   *     key repeats
    */
   public static LinkedHashMap<SCVal, SCVal> fromMap(SCVal scVal) {
     return ScvMap.fromSCVal(scVal);
