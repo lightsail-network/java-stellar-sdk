@@ -145,8 +145,14 @@ public class AssembledTransaction<T> {
    */
   public AssembledTransaction<T> simulate(boolean restore, boolean useUpgradedAuth) {
     this.useUpgradedAuth = useUpgradedAuth;
+    // A new simulation builds a new transaction: forget the previous simulation, the transaction
+    // built from it and its submission.
+    simulation = null;
     simulationResult = null;
     simulationTransactionData = null;
+    builtTransaction = null;
+    sendTransactionResponse = null;
+    getTransactionResponse = null;
 
     TransactionBuilderAccount source =
         server.getAccount(transactionBuilder.getSourceAccount().getAccountId());
@@ -490,6 +496,10 @@ public class AssembledTransaction<T> {
 
     if (simulation == null) {
       throw new NotYetSimulatedException("Transaction has not yet been simulated.", this);
+    }
+    if (simulation.getError() != null) {
+      throw new SimulationFailedException(
+          "Transaction simulation failed: " + simulation.getError(), this);
     }
 
     simulationResult = simulation.getResults().get(0);
