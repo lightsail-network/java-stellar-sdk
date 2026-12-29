@@ -1,6 +1,7 @@
 package org.stellar.sdk.operations;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.stellar.sdk.Asset.create;
 
@@ -88,5 +89,25 @@ public class ManageBuyOfferOperationTest {
     ManageBuyOfferOperation parsedOperation =
         (ManageBuyOfferOperation) ManageBuyOfferOperation.fromXdr(xdr);
     assertEquals(operation, parsedOperation);
+  }
+
+  @Test
+  public void testRejectsNegativeOfferId() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class, () -> ManageBuyOfferOperation.builder().offerId(-1L));
+    assertEquals("offerId must not be negative, got -1", e.getMessage());
+
+    for (long offerId : new long[] {0L, Long.MAX_VALUE}) {
+      ManageBuyOfferOperation operation =
+          ManageBuyOfferOperation.builder()
+              .selling(new AssetTypeNative())
+              .buying(create(null, "USD", KeyPair.random().getAccountId()))
+              .amount(BigDecimal.ONE)
+              .price(Price.fromString("1"))
+              .offerId(offerId)
+              .build();
+      assertEquals(offerId, operation.getOfferId());
+    }
   }
 }
