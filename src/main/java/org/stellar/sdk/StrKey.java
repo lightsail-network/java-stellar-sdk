@@ -4,7 +4,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 import lombok.NonNull;
@@ -391,17 +390,6 @@ public class StrKey {
     } catch (Exception e) {
       return false;
     }
-  }
-
-  static VersionByte decodeVersionByte(String data) {
-    byte[] dataBytes = data.getBytes(StandardCharsets.UTF_8);
-    byte[] decoded = base32decode(dataBytes);
-    byte decodedVersionByte = decoded[0];
-    Optional<VersionByte> versionByteOptional = VersionByte.findByValue(decodedVersionByte);
-    if (!versionByteOptional.isPresent()) {
-      throw new IllegalArgumentException("Version byte is invalid");
-    }
-    return versionByteOptional.get();
   }
 
   static char[] encodeCheck(VersionByte versionByte, byte[] data) {

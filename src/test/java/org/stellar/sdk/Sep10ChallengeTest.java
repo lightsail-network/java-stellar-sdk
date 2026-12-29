@@ -121,6 +121,71 @@ public class Sep10ChallengeTest {
     }
   }
 
+  /**
+   * Strings that are not account IDs, although the first one or two characters of most of them say
+   * they are.
+   */
+  private static String[] malformedAccountIds() {
+    String accountId = KeyPair.random().getAccountId();
+    char last = accountId.charAt(accountId.length() - 1);
+    return new String[] {
+      // too short to hold a key
+      "GA",
+      // wrong checksum
+      accountId.substring(0, accountId.length() - 1) + (last == 'A' ? 'B' : 'A'),
+      // one character missing
+      accountId.substring(0, accountId.length() - 1),
+      // not base32
+      "not an account id",
+      // unknown version byte
+      "INVALIDBXTOC7FIKUO5BOO3OGLK4SF7ZPOBLMQHMZDI45J2Z6INVALID",
+    };
+  }
+
+  @Test
+  public void testNewChallengeRejectsMalformedClientAccountId() {
+    KeyPair server = KeyPair.random();
+    long now = System.currentTimeMillis() / 1000L;
+    TimeBounds timeBounds = new TimeBounds(now, now + 300);
+
+    Set<String> invalidIds = new HashSet<>(Arrays.asList(malformedAccountIds()));
+    invalidIds.add("");
+    for (String invalid : invalidIds) {
+      try {
+        Sep10Challenge.newChallenge(
+            server, Network.TESTNET, invalid, "example.com", "example.com", timeBounds);
+        fail();
+      } catch (InvalidSep10ChallengeException e) {
+        assertEquals(invalid + " is not a valid account id", e.getMessage());
+      }
+    }
+  }
+
+  @Test
+  public void testNewChallengeRejectsMalformedClientSigningKey() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+    long now = System.currentTimeMillis() / 1000L;
+    TimeBounds timeBounds = new TimeBounds(now, now + 300);
+
+    for (String invalid : malformedAccountIds()) {
+      try {
+        Sep10Challenge.newChallenge(
+            server,
+            Network.TESTNET,
+            client.getAccountId(),
+            "example.com",
+            "example.com",
+            timeBounds,
+            "client.domain.com",
+            invalid);
+        fail();
+      } catch (InvalidSep10ChallengeException e) {
+        assertEquals(invalid + " is not a valid account id", e.getMessage());
+      }
+    }
+  }
+
   @Test
   public void testNewChallengeRejectsInvalidMemo() {
     KeyPair server = KeyPair.random();
@@ -250,6 +315,35 @@ public class Sep10ChallengeTest {
       assertEquals(
           "serverAccountId: MCAAAAAAAAAAAAB7BQ2L7E5NBWMXDUCMZSIPOBKRDSBYVLMXGSSKF6YNPIB7Y77ITKNOG is not a valid account id",
           e.getMessage());
+    }
+  }
+
+  @Test
+  public void testReadChallengeTransactionRejectsMalformedServerAccountId() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+    long now = System.currentTimeMillis() / 1000L;
+    TimeBounds timeBounds = new TimeBounds(now, now + 300);
+    String challenge =
+        Sep10Challenge.newChallenge(
+                server,
+                Network.TESTNET,
+                client.getAccountId(),
+                "example.com",
+                "example.com",
+                timeBounds)
+            .toEnvelopeXdrBase64();
+
+    Set<String> invalidIds = new HashSet<>(Arrays.asList(malformedAccountIds()));
+    invalidIds.add("");
+    for (String invalid : invalidIds) {
+      try {
+        Sep10Challenge.readChallengeTransaction(
+            challenge, invalid, Network.TESTNET, "example.com", "example.com");
+        fail();
+      } catch (InvalidSep10ChallengeException e) {
+        assertEquals("serverAccountId: " + invalid + " is not a valid account id", e.getMessage());
+      }
     }
   }
 
@@ -3119,6 +3213,52 @@ public class Sep10ChallengeTest {
           domainName,
           webAuthDomain,
           null);
+      fail();
+    } catch (InvalidSep10ChallengeException e) {
+      assertEquals(
+          "No verifiable signers provided, at least one G... address must be provided.",
+          e.getMessage());
+    }
+  }
+
+  @Test
+  public void testVerifyChallengeTransactionSignersIgnoresMalformedSigners() {
+    KeyPair server = KeyPair.random();
+    KeyPair client = KeyPair.random();
+    Network network = Network.TESTNET;
+    String domainName = "example.com";
+    String webAuthDomain = "example.com";
+    long now = System.currentTimeMillis() / 1000L;
+    TimeBounds timeBounds = new TimeBounds(now, now + 300);
+
+    Transaction transaction =
+        Sep10Challenge.newChallenge(
+            server, network, client.getAccountId(), domainName, webAuthDomain, timeBounds);
+    transaction.sign(client);
+
+    Set<String> malformed = new HashSet<>(Arrays.asList(malformedAccountIds()));
+    Set<String> signers = new HashSet<>(malformed);
+    signers.add(client.getAccountId());
+    assertEquals(
+        Collections.singleton(client.getAccountId()),
+        Sep10Challenge.verifyChallengeTransactionSigners(
+            transaction.toEnvelopeXdrBase64(),
+            server.getAccountId(),
+            network,
+            domainName,
+            webAuthDomain,
+            signers));
+
+    // Malformed signers are ignored like other signers that aren't account IDs, so a set of
+    // nothing else holds no signer to verify.
+    try {
+      Sep10Challenge.verifyChallengeTransactionSigners(
+          transaction.toEnvelopeXdrBase64(),
+          server.getAccountId(),
+          network,
+          domainName,
+          webAuthDomain,
+          malformed);
       fail();
     } catch (InvalidSep10ChallengeException e) {
       assertEquals(
