@@ -86,5 +86,13 @@ public class ManageBuyOfferOperation extends Operation {
       this.amount = Operation.formatAmountScale(amount);
       return self();
     }
+
+    public B offerId(long offerId) {
+      if (offerId < 0) {
+        throw new IllegalArgumentException("offerId must not be negative, got " + offerId);
+      }
+      this.offerId = offerId;
+      return self();
+    }
   }
 }
