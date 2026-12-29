@@ -99,7 +99,7 @@ public class Sep10Challenge {
           "clientDomain is required if clientSigningKey is provided");
     }
 
-    if (StrKey.decodeVersionByte(clientAccountId) != StrKey.VersionByte.ACCOUNT_ID) {
+    if (!StrKey.isValidEd25519PublicKey(clientAccountId)) {
       throw new InvalidSep10ChallengeException(clientAccountId + " is not a valid account id");
     }
 
@@ -132,7 +132,7 @@ public class Sep10Challenge {
     }
 
     if (!clientSigningKey.isEmpty()) {
-      if (StrKey.decodeVersionByte(clientSigningKey) != StrKey.VersionByte.ACCOUNT_ID) {
+      if (!StrKey.isValidEd25519PublicKey(clientSigningKey)) {
         throw new InvalidSep10ChallengeException(clientSigningKey + " is not a valid account id");
       }
       builder.addOperation(
@@ -236,7 +236,7 @@ public class Sep10Challenge {
     }
     Transaction transaction = (Transaction) parsed;
 
-    if (StrKey.decodeVersionByte(serverAccountId) != StrKey.VersionByte.ACCOUNT_ID) {
+    if (!StrKey.isValidEd25519PublicKey(serverAccountId)) {
       throw new InvalidSep10ChallengeException(
           "serverAccountId: " + serverAccountId + " is not a valid account id");
     }
@@ -303,7 +303,7 @@ public class Sep10Challenge {
           "The transaction's operation key name does not include one of the expected home domains.");
     }
 
-    if (StrKey.decodeVersionByte(clientAccountId) != StrKey.VersionByte.ACCOUNT_ID) {
+    if (!StrKey.isValidEd25519PublicKey(clientAccountId)) {
       throw new InvalidSep10ChallengeException(
           "clientAccountId: " + clientAccountId + " is not a valid account id");
     }
@@ -486,14 +486,7 @@ public class Sep10Challenge {
     Set<String> clientSigners = new HashSet<String>();
     for (String signer : signers) {
       // Ignore non-G... account/address signers.
-      StrKey.VersionByte versionByte;
-      try {
-        versionByte = StrKey.decodeVersionByte(signer);
-      } catch (Exception e) {
-        continue;
-      }
-
-      if (!StrKey.VersionByte.ACCOUNT_ID.equals(versionByte)) {
+      if (!StrKey.isValidEd25519PublicKey(signer)) {
         continue;
       }
 

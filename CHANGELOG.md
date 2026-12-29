@@ -3,6 +3,7 @@
 ## Pending
 
 ### Update
+- fix: `Sep10Challenge.newChallenge` and `readChallengeTransaction` throw `InvalidSep10ChallengeException` for a client account ID, client signing key or server account ID that isn't a valid `G...` address. Some of these strings used to cause an `IllegalArgumentException` or an `ArrayIndexOutOfBoundsException` instead, because only their version byte was checked, not their length or checksum. `verifyChallengeTransactionSigners` and `verifyChallengeTransactionThreshold` now ignore a malformed `G...` signer, like any other signer that isn't an account ID. ([#836](https://github.com/lightsail-network/java-stellar-sdk/issues/836))
 - fix: `StrKey.encode*` and `SignerKey` throw `IllegalArgumentException` for data that decoding would reject, such as a key that isn't 32 bytes long or an empty signed payload, instead of producing a strkey that can't be read back. ([#836](https://github.com/lightsail-network/java-stellar-sdk/issues/836))
 - fix: `StrKey.decode*` and `StrKey.isValid*` reject strkeys that contain non-ASCII characters. Some of these characters were read as the ASCII character with the same low byte, and some made `decode*` throw `ArrayIndexOutOfBoundsException` instead of `IllegalArgumentException`. ([#857](https://github.com/lightsail-network/java-stellar-sdk/pull/857))
 - fix: `Scv.fromMap` throws `IllegalArgumentException` when a key repeats, instead of silently keeping only the last of its entries. ([#838](https://github.com/lightsail-network/java-stellar-sdk/issues/838))
