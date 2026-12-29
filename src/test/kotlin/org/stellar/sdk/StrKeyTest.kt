@@ -465,6 +465,15 @@ class StrKeyTest :
         shouldThrow<IllegalArgumentException> { StrKey.decodeEd25519PublicKey(invalid) }
           .message shouldBe "Invalid base32 encoded string"
       }
+
+      // The last character of an address of this length holds unused bits, and checking them
+      // used to throw ArrayIndexOutOfBoundsException for a character such as U+00E9.
+      val muxedAccount = "MA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVAAAAAAAAAAAAAJLK"
+      StrKey.isValidMed25519PublicKey(muxedAccount) shouldBe true
+      val invalid = muxedAccount.dropLast(1) + "\u00e9"
+      StrKey.isValidMed25519PublicKey(invalid) shouldBe false
+      shouldThrow<IllegalArgumentException> { StrKey.decodeMed25519PublicKey(invalid) }
+        .message shouldBe "Invalid base32 encoded string"
     }
 
     context("encoding rejects data that decoding would reject") {

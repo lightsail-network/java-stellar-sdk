@@ -248,6 +248,7 @@ public class SignerKeyTest {
     key[39] = 1; // the padding, which must be zero
     assertThrows(IllegalArgumentException.class, signerKey::toEd25519SignedPayload);
     assertThrows(IllegalArgumentException.class, signerKey::toXdr);
+    assertThrows(IllegalArgumentException.class, signerKey::getEncodedSignerKey);
   }
 
   @Test

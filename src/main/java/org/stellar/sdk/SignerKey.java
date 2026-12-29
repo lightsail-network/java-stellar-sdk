@@ -87,6 +87,8 @@ public class SignerKey {
    * Gets the encoded string representation of this signer key.
    *
    * @return The StrKey-encoded representation of this signer key
+   * @throws IllegalArgumentException if the key bytes were changed after this SignerKey was created
+   *     and no longer have the format the type requires
    */
   public String getEncodedSignerKey() {
     return String.valueOf(StrKey.encodeCheck(getVersionByte(type), key));
@@ -297,7 +299,9 @@ public class SignerKey {
    * by Ed25519 signed payload signers.
    *
    * @return An Ed25519SignedPayload object containing the public key and payload
-   * @throws IllegalArgumentException if this SignerKey is not of type ED25519_SIGNED_PAYLOAD
+   * @throws IllegalArgumentException if this SignerKey is not of type ED25519_SIGNED_PAYLOAD, or
+   *     the key bytes were changed after this SignerKey was created and no longer have the format
+   *     the type requires
    */
   public Ed25519SignedPayload toEd25519SignedPayload() {
     if (type != SignerKeyType.SIGNER_KEY_TYPE_ED25519_SIGNED_PAYLOAD) {
@@ -321,7 +325,8 @@ public class SignerKey {
    * Converts this SignerKey to its XDR representation.
    *
    * @return The XDR representation of this signer key
-   * @throws IllegalArgumentException if the signer key type is unknown
+   * @throws IllegalArgumentException if the signer key type is unknown, or the key bytes were
+   *     changed after this SignerKey was created and no longer have the format the type requires
    */
   public org.stellar.sdk.xdr.SignerKey toXdr() {
     org.stellar.sdk.xdr.SignerKey.SignerKeyBuilder builder =
