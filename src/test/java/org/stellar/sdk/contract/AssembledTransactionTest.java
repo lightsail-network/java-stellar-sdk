@@ -2,6 +2,8 @@ package org.stellar.sdk.contract;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -83,6 +85,90 @@ public class AssembledTransactionTest {
       server.close();
     }
     mockWebServer.close();
+  }
+
+  @Test
+  public void aFailedSimulationDropsThePreviouslyBuiltTransaction() throws IOException {
+    startServer(attempt -> ok(txSuccessJson));
+    AssembledTransaction<SCVal> tx = buildAndSign(/* submitTimeout= */ 0);
+    answerSimulationsWith(readFixture("prepare_transaction_error.json"));
+
+    assertThrows(
+        org.stellar.sdk.contract.exception.SimulationFailedException.class,
+        () -> tx.simulate(false));
+
+    assertNull(tx.getBuiltTransaction());
+    assertThrows(
+        org.stellar.sdk.contract.exception.NotYetSimulatedException.class,
+        () -> tx.sign(null, true));
+    assertThrows(org.stellar.sdk.contract.exception.NotYetSimulatedException.class, tx::submit);
+    assertThrows(org.stellar.sdk.contract.exception.SimulationFailedException.class, tx::result);
+  }
+
+  @Test
+  public void aSimulationThatGetsNoAnswerDropsThePreviousSimulation() {
+    startServer(attempt -> ok(txSuccessJson));
+    AssembledTransaction<SCVal> tx = buildAndSign(/* submitTimeout= */ 0);
+    answerSimulationsWith(rpcErrorJson);
+
+    assertThrows(SorobanRpcException.class, () -> tx.simulate(false));
+
+    assertNull(tx.getSimulation());
+    assertNull(tx.getBuiltTransaction());
+    assertThrows(org.stellar.sdk.contract.exception.NotYetSimulatedException.class, tx::result);
+    assertThrows(org.stellar.sdk.contract.exception.NotYetSimulatedException.class, tx::submit);
+  }
+
+  /** From now on, answers every {@code simulateTransaction} request with {@code body}. */
+  private void answerSimulationsWith(String body) {
+    Dispatcher answers = mockWebServer.getDispatcher();
+    mockWebServer.setDispatcher(
+        new Dispatcher() {
+          @NotNull
+          @Override
+          public MockResponse dispatch(@NotNull RecordedRequest recordedRequest)
+              throws InterruptedException {
+            if (recordedRequest.getBody().clone().readUtf8().contains("\"simulateTransaction\"")) {
+              return ok(body);
+            }
+            return answers.dispatch(recordedRequest);
+          }
+        });
+  }
+
+  @Test
+  public void simulatingAgainAfterASubmitSendsTheNewTransaction() {
+    startServer(attempt -> ok(txSuccessJson));
+    AtomicInteger sendCalls = countCalls("sendTransaction");
+    AssembledTransaction<SCVal> tx = buildAndSign(/* submitTimeout= */ 0);
+    tx.submit();
+
+    tx.simulate(false);
+    assertNull(tx.getSendTransactionResponse());
+    assertNull(tx.getGetTransactionResponse());
+    tx.sign(null, false);
+    tx.submit();
+
+    assertEquals(2, sendCalls.get());
+  }
+
+  /** Counts the requests for {@code method}, leaving the answers to the current dispatcher. */
+  private AtomicInteger countCalls(String method) {
+    AtomicInteger calls = new AtomicInteger();
+    Dispatcher answers = mockWebServer.getDispatcher();
+    mockWebServer.setDispatcher(
+        new Dispatcher() {
+          @NotNull
+          @Override
+          public MockResponse dispatch(@NotNull RecordedRequest recordedRequest)
+              throws InterruptedException {
+            if (recordedRequest.getBody().clone().readUtf8().contains("\"" + method + "\"")) {
+              calls.incrementAndGet();
+            }
+            return answers.dispatch(recordedRequest);
+          }
+        });
+    return calls;
   }
 
   @Test

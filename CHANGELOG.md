@@ -3,6 +3,7 @@
 ## Pending
 
 ### Update
+- fix: `AssembledTransaction.simulate()` drops the transaction built and submitted before it. `submit()` after a new simulation sends the new transaction instead of polling the previous one, and after a failed simulation `sign()` and `submit()` throw `NotYetSimulatedException` and `result()` throws `SimulationFailedException` instead of `NullPointerException`.
 - fix: the builders of `ManageSellOfferOperation` and `ManageBuyOfferOperation` throw `IllegalArgumentException` for a negative `offerId`, which the network rejects as malformed. ([#843](https://github.com/lightsail-network/java-stellar-sdk/issues/843))
 - docs: `MemoText.getText()` says that it replaces bytes that are not valid UTF-8, and points to `getBytes()` for the unchanged memo. ([#843](https://github.com/lightsail-network/java-stellar-sdk/issues/843))
 - fix: `Sep10Challenge.newChallenge` and `readChallengeTransaction` throw `InvalidSep10ChallengeException` for a client account ID, client signing key or server account ID that isn't a valid `G...` address. Some of these strings used to cause an `IllegalArgumentException` or an `ArrayIndexOutOfBoundsException` instead, because only their version byte was checked, not their length or checksum. `verifyChallengeTransactionSigners` and `verifyChallengeTransactionThreshold` now ignore a malformed `G...` signer, like any other signer that isn't an account ID. ([#836](https://github.com/lightsail-network/java-stellar-sdk/issues/836))
