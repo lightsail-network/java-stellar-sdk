@@ -52,8 +52,10 @@ public abstract class Predicate {
 
   // The XDR fields are int64, although a time point and a duration are uint64.
   private static void checkInt64(Uint64 seconds) {
-    if (seconds.getUint64().getNumber().bitLength() > 63) {
-      throw new IllegalArgumentException("the time of a predicate must not exceed 2^63 - 1");
+    BigInteger number = seconds.getUint64().getNumber();
+    if (number.bitLength() > 63) {
+      throw new IllegalArgumentException(
+          "Invalid predicate time " + number + ", it must be less than or equal to 2^63 - 1");
     }
   }
 
@@ -162,10 +164,22 @@ public abstract class Predicate {
       this.timePoint = timePoint;
     }
 
+    /**
+     * Creates a new predicate based on a maximum absolute timestamp.
+     *
+     * @param epochSeconds the maximum absolute timestamp in seconds
+     * @throws IllegalArgumentException if the timestamp is negative
+     */
     public AbsBefore(long epochSeconds) {
       this(new TimePoint(new Uint64(new XdrUnsignedHyperInteger(epochSeconds))));
     }
 
+    /**
+     * Creates a new predicate based on a maximum absolute timestamp.
+     *
+     * @param epochSeconds the maximum absolute timestamp in seconds
+     * @throws IllegalArgumentException if the timestamp is negative or greater than 2^63 - 1
+     */
     public AbsBefore(BigInteger epochSeconds) {
       this(new TimePoint(new Uint64(new XdrUnsignedHyperInteger(epochSeconds))));
     }
@@ -230,6 +244,7 @@ public abstract class Predicate {
      *
      * @param secondsSinceClose the relative time offset in seconds from the close time of the
      *     ledger
+     * @throws IllegalArgumentException if the offset is negative
      */
     public RelBefore(long secondsSinceClose) {
       this(new Duration(new Uint64(new XdrUnsignedHyperInteger(secondsSinceClose))));

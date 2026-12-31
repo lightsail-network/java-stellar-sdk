@@ -5,6 +5,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 
 import org.junit.Test;
+import org.stellar.sdk.operations.BumpSequenceOperation;
 
 public class AccountTest {
   @Test
@@ -58,6 +59,12 @@ public class AccountTest {
     Account account = new Account(KeyPair.random().getAccountId(), Long.MAX_VALUE);
     assertThrows(ArithmeticException.class, account::getIncrementedSequenceNumber);
     assertThrows(ArithmeticException.class, account::incrementSequenceNumber);
+    TransactionBuilder builder =
+        new TransactionBuilder(account, Network.TESTNET)
+            .setBaseFee(100)
+            .setTimeout(300)
+            .addOperation(BumpSequenceOperation.builder().bumpTo(5L).build());
+    assertThrows(ArithmeticException.class, builder::build);
     assertEquals(Long.valueOf(Long.MAX_VALUE), account.getSequenceNumber());
   }
 }

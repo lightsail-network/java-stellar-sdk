@@ -10,6 +10,7 @@ import org.junit.Test;
 import org.stellar.sdk.Asset;
 import org.stellar.sdk.AssetTypeCreditAlphaNum4;
 import org.stellar.sdk.KeyPair;
+import org.stellar.sdk.xdr.OperationType;
 import org.stellar.sdk.xdr.SetTrustLineFlagsOp;
 import org.stellar.sdk.xdr.TrustLineFlags;
 import org.stellar.sdk.xdr.Uint32;
@@ -99,6 +100,16 @@ public class SetTrustlineFlagsOperationTest {
           IllegalArgumentException.class, () -> SetTrustlineFlagsOperation.fromXdr(clearUnknown));
       assertThrows(
           IllegalArgumentException.class, () -> SetTrustlineFlagsOperation.fromXdr(setUnknown));
+      // the path that decoding a transaction takes
+      org.stellar.sdk.xdr.Operation xdrOperation =
+          org.stellar.sdk.xdr.Operation.builder()
+              .body(
+                  org.stellar.sdk.xdr.Operation.OperationBody.builder()
+                      .discriminant(OperationType.SET_TRUST_LINE_FLAGS)
+                      .setTrustLineFlagsOp(setUnknown)
+                      .build())
+              .build();
+      assertThrows(IllegalArgumentException.class, () -> Operation.fromXdr(xdrOperation));
     }
   }
 }

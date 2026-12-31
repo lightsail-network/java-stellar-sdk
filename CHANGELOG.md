@@ -10,8 +10,8 @@
 - fix: `Auth.authorizeEntry` throws `IllegalArgumentException` when `validUntilLedgerSeq` differs from the value that a signature on another credential node of the entry commits to, instead of silently invalidating that signature. A `forAddress` that matches no credential node is now rejected before the signer is called. ([#840](https://github.com/lightsail-network/java-stellar-sdk/issues/840))
 - fix: `TransactionPreconditions.fromXdr` reads a `minSeqLedgerGap` of 2^31 or more correctly. It used to become negative, so the decoded transaction couldn't be hashed, signed or encoded again. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
 - fix: `Predicate.AbsBefore` and `Predicate.RelBefore` throw `IllegalArgumentException` for a time greater than 2^63 - 1, instead of encoding it as a negative time, which the network rejects. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
-- fix: `SetTrustlineFlagsOperation.fromXdr` throws `IllegalArgumentException` for unknown flags, instead of dropping them. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
-- fix: `Account` and `AccountResponse` throw `ArithmeticException` when the sequence number would exceed `Long.MAX_VALUE`, instead of continuing with a negative one. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
+- fix: `SetTrustlineFlagsOperation.fromXdr` throws `IllegalArgumentException` for unknown flags, instead of dropping them. Decoding a transaction with such an operation throws as well. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
+- fix: `Account` and `AccountResponse` throw `ArithmeticException` when the sequence number would exceed `Long.MAX_VALUE`, instead of continuing with a negative one. `TransactionBuilder.build()` throws it for such a source account. ([#837](https://github.com/lightsail-network/java-stellar-sdk/issues/837))
 
 ## 6.1.0
 
