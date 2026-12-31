@@ -50,6 +50,15 @@ public abstract class Predicate {
    */
   public abstract org.stellar.sdk.xdr.ClaimPredicate toXdr();
 
+  // The XDR fields are int64, although a time point and a duration are uint64.
+  private static void checkInt64(Uint64 seconds) {
+    BigInteger number = seconds.getUint64().getNumber();
+    if (number.bitLength() > 63) {
+      throw new IllegalArgumentException(
+          "Invalid predicate time " + number + ", it must be less than or equal to 2^63 - 1");
+    }
+  }
+
   /** Represents a predicate that is always true. */
   @EqualsAndHashCode(callSuper = false)
   public static class Unconditional extends Predicate {
@@ -140,15 +149,37 @@ public abstract class Predicate {
 
   /** Represents a predicate based on a maximum absolute timestamp. */
   @EqualsAndHashCode(callSuper = false)
-  @AllArgsConstructor
   public static class AbsBefore extends Predicate {
     /** The maximum absolute timestamp in seconds. */
     private final TimePoint timePoint;
 
+    /**
+     * Creates a new predicate based on a maximum absolute timestamp.
+     *
+     * @param timePoint the maximum absolute timestamp in seconds
+     * @throws IllegalArgumentException if the timestamp is greater than 2^63 - 1
+     */
+    public AbsBefore(TimePoint timePoint) {
+      checkInt64(timePoint.getTimePoint());
+      this.timePoint = timePoint;
+    }
+
+    /**
+     * Creates a new predicate based on a maximum absolute timestamp.
+     *
+     * @param epochSeconds the maximum absolute timestamp in seconds
+     * @throws IllegalArgumentException if the timestamp is negative
+     */
     public AbsBefore(long epochSeconds) {
       this(new TimePoint(new Uint64(new XdrUnsignedHyperInteger(epochSeconds))));
     }
 
+    /**
+     * Creates a new predicate based on a maximum absolute timestamp.
+     *
+     * @param epochSeconds the maximum absolute timestamp in seconds
+     * @throws IllegalArgumentException if the timestamp is negative or greater than 2^63 - 1
+     */
     public AbsBefore(BigInteger epochSeconds) {
       this(new TimePoint(new Uint64(new XdrUnsignedHyperInteger(epochSeconds))));
     }
@@ -193,7 +224,6 @@ public abstract class Predicate {
    * which the {@link org.stellar.sdk.operations.CreateClaimableBalanceOperation} is included.
    */
   @EqualsAndHashCode(callSuper = false)
-  @AllArgsConstructor
   public static class RelBefore extends Predicate {
     /** The relative time offset in seconds from the close time of the ledger. */
     private final Duration duration;
@@ -201,8 +231,20 @@ public abstract class Predicate {
     /**
      * Creates a new predicate based on a relative time offset from the close time of the ledger.
      *
+     * @param duration the relative time offset in seconds from the close time of the ledger
+     * @throws IllegalArgumentException if the offset is greater than 2^63 - 1
+     */
+    public RelBefore(Duration duration) {
+      checkInt64(duration.getDuration());
+      this.duration = duration;
+    }
+
+    /**
+     * Creates a new predicate based on a relative time offset from the close time of the ledger.
+     *
      * @param secondsSinceClose the relative time offset in seconds from the close time of the
      *     ledger
+     * @throws IllegalArgumentException if the offset is negative
      */
     public RelBefore(long secondsSinceClose) {
       this(new Duration(new Uint64(new XdrUnsignedHyperInteger(secondsSinceClose))));

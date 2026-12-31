@@ -32,13 +32,24 @@ public class Account implements TransactionBuilderAccount {
     sequenceNumber = seqNum;
   }
 
+  /**
+   * Returns sequence number incremented by one, but does not increment internal counter.
+   *
+   * @return the sequence number incremented by one
+   * @throws ArithmeticException if the sequence number is {@link Long#MAX_VALUE}
+   */
   @Override
   public Long getIncrementedSequenceNumber() {
-    return sequenceNumber + 1;
+    return Math.addExact(sequenceNumber, 1L);
   }
 
-  /** Increments sequence number in this object by one. */
+  /**
+   * Increments sequence number in this object by one.
+   *
+   * @throws ArithmeticException if the sequence number is {@link Long#MAX_VALUE}
+   */
+  @Override
   public void incrementSequenceNumber() {
-    sequenceNumber++;
+    sequenceNumber = getIncrementedSequenceNumber();
   }
 }

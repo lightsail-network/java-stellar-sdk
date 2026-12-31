@@ -1,6 +1,7 @@
 package org.stellar.sdk.operations;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.fail;
 import static org.stellar.sdk.Asset.create;
 
@@ -8,7 +9,12 @@ import java.util.EnumSet;
 import org.junit.Test;
 import org.stellar.sdk.Asset;
 import org.stellar.sdk.AssetTypeCreditAlphaNum4;
+import org.stellar.sdk.KeyPair;
+import org.stellar.sdk.xdr.OperationType;
+import org.stellar.sdk.xdr.SetTrustLineFlagsOp;
 import org.stellar.sdk.xdr.TrustLineFlags;
+import org.stellar.sdk.xdr.Uint32;
+import org.stellar.sdk.xdr.XdrUnsignedInteger;
 
 public class SetTrustlineFlagsOperationTest {
 
@@ -75,6 +81,35 @@ public class SetTrustlineFlagsOperationTest {
       fail();
     } catch (IllegalArgumentException e) {
       assertEquals("native assets are not supported", e.getMessage());
+    }
+  }
+
+  @Test
+  public void testFromXdrRejectsUnknownFlags() {
+    Uint32 none = new Uint32(new XdrUnsignedInteger(0));
+    for (long flags : new long[] {8, 9, 1L << 31}) {
+      Uint32 unknown = new Uint32(new XdrUnsignedInteger(flags));
+      SetTrustLineFlagsOp.SetTrustLineFlagsOpBuilder builder =
+          SetTrustLineFlagsOp.builder()
+              .trustor(KeyPair.random().getXdrAccountId())
+              .asset(create("DEMO:" + KeyPair.random().getAccountId()).toXdr());
+      SetTrustLineFlagsOp clearUnknown = builder.clearFlags(unknown).setFlags(none).build();
+      SetTrustLineFlagsOp setUnknown = builder.clearFlags(none).setFlags(unknown).build();
+
+      assertThrows(
+          IllegalArgumentException.class, () -> SetTrustlineFlagsOperation.fromXdr(clearUnknown));
+      assertThrows(
+          IllegalArgumentException.class, () -> SetTrustlineFlagsOperation.fromXdr(setUnknown));
+      // the path that decoding a transaction takes
+      org.stellar.sdk.xdr.Operation xdrOperation =
+          org.stellar.sdk.xdr.Operation.builder()
+              .body(
+                  org.stellar.sdk.xdr.Operation.OperationBody.builder()
+                      .discriminant(OperationType.SET_TRUST_LINE_FLAGS)
+                      .setTrustLineFlagsOp(setUnknown)
+                      .build())
+              .build();
+      assertThrows(IllegalArgumentException.class, () -> Operation.fromXdr(xdrOperation));
     }
   }
 }

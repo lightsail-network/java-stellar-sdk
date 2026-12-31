@@ -1,11 +1,16 @@
 package org.stellar.sdk;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.io.IOException;
 import java.math.BigInteger;
 import java.time.Instant;
 import org.junit.Test;
+import org.stellar.sdk.xdr.Duration;
+import org.stellar.sdk.xdr.TimePoint;
+import org.stellar.sdk.xdr.Uint64;
+import org.stellar.sdk.xdr.XdrUnsignedHyperInteger;
 
 public class PredicateTest {
   @Test
@@ -116,5 +121,24 @@ public class PredicateTest {
     Predicate.AbsBefore absBefore = new Predicate.AbsBefore(epoch);
     assertEquals(absBefore.getDate().toString(), "2023-08-07T22:53:55Z");
     assertEquals(absBefore.getTimestampSeconds(), epoch);
+  }
+
+  @Test
+  public void testTimesAreLimitedToInt64() throws IOException {
+    BigInteger max = BigInteger.valueOf(Long.MAX_VALUE);
+    Predicate.AbsBefore absBefore = new Predicate.AbsBefore(max);
+    assertEquals(absBefore, Predicate.fromXdr(absBefore.toXdr()));
+    Predicate.RelBefore relBefore = new Predicate.RelBefore(Long.MAX_VALUE);
+    assertEquals(relBefore, Predicate.fromXdr(relBefore.toXdr()));
+
+    for (BigInteger tooLarge :
+        new BigInteger[] {max.add(BigInteger.ONE), XdrUnsignedHyperInteger.MAX_VALUE}) {
+      Uint64 uint64 = new Uint64(new XdrUnsignedHyperInteger(tooLarge));
+      assertThrows(IllegalArgumentException.class, () -> new Predicate.AbsBefore(tooLarge));
+      assertThrows(
+          IllegalArgumentException.class, () -> new Predicate.AbsBefore(new TimePoint(uint64)));
+      assertThrows(
+          IllegalArgumentException.class, () -> new Predicate.RelBefore(new Duration(uint64)));
+    }
   }
 }
