@@ -60,6 +60,14 @@ class MemoTest :
         Memo.fromXdr(memo.toXdr()) shouldBe memo
       }
 
+      test("should keep bytes that are not UTF-8, which getText replaces") {
+        val bytes = byteArrayOf(0x61, 0xff.toByte(), 0xfe.toByte())
+        val memo = Memo.fromXdr(MemoText(bytes).toXdr()) as MemoText
+        memo.bytes shouldBe bytes
+        memo.text shouldBe "a\uFFFD\uFFFD"
+        MemoText(memo.text).bytes.size shouldBe 7
+      }
+
       test("should throw exception when text is too long") {
         val longText = "12345678901234567890123456789"
         longText.toByteArray(StandardCharsets.UTF_8).size shouldBe 29
